@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Saltfront</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="style.css"></head><body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="top"><div class="chip" id="salt"><i class="gem"></i><b>0</b></div><div class="chip" id="power"><span class="lbl">Power</span><span class="bar"><u></u></span><b></b></div><div class="chip" id="pop"><span class="lbl">Units</span><b></b></div><div class="chip" id="clock"><b>0:00</b></div></div>
+  <button id="menuBtn" aria-label="Menu">Menu</button>
+  <div id="hint" hidden><span></span><button aria-label="Hide hints">Hide</button></div>
+  <div id="toast"></div>
+  <div id="groups"></div>
+  <div id="cmd"><button data-c="all">All army</button><button data-c="box">Box</button><button data-c="amove">Advance</button><button data-c="stop">Stop</button><button data-c="home">Base</button><button data-c="none">Clear</button></div>
+  <div id="placeBar" hidden><span></span><button class="ok">Build here</button><button class="no">Later</button></div>
+  <div id="bottom"><canvas id="mini"></canvas><div id="dock"><div id="sel"></div><div id="tabs"><button data-t="b">Structures</button><button data-t="i">Crews</button><button data-t="v">Vehicles</button></div><div id="cards"></div></div></div>
+</div>
+<div id="screen"></div>
+<script src="data.js"></script><script src="map.js"></script><script src="sim.js"></script><script src="ai.js"></script><script src="art.js"></script><script src="audio.js"></script><script src="main.js"></script>
+</body></html>
