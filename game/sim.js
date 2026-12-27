@@ -177,7 +177,7 @@
     fire(s, w, e) {
       const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y, p = this.pos(e), a = s.bld ? s.ang : (U[s.type].turret ? s.ta : s.ang), dmg = w.dmg * (1 + (s.rank || 0) * 0.2), m = s.bld ? 0.4 : U[s.type].r;
       const fx = x + Math.cos(a) * m, fy = y + Math.sin(a) * m; s.cd = w.cd * (0.92 + Math.random() * 0.16); s.fired = this.tick;
-      this.emit('fire', { k: w.kind, x: fx, y: fy, tx: p[0], ty: p[1], a, o: s.o });
+      this.emit('fire', { s: s.type, tf: !e.bld && !!U[e.type].fly, k: w.kind, x: fx, y: fy, tx: p[0], ty: p[1], a, o: s.o });
       if (w.kind === 'bullet' || w.kind === 'beam') this.damage(e, dmg, w.kind, s);
       else { const L = Math.hypot(p[0] - x, p[1] - y), v = w.kind === 'pierce' ? 9 : w.kind === 'siege' ? 6 : 13; this.shots.push({ k: w.kind, x0: fx, y0: fy, x: fx, y: fy, px: fx, py: fy, tx: p[0], ty: p[1], tid: e.id, n: Math.max(2, Math.round(L / v * TK)), i: 0, dmg, sp: w.splash || 0, src: s.id, o: s.o }); }
     }
@@ -186,7 +186,7 @@
       const ow = this.owners[e.o], p = this.pos(e); if (src && src.o !== e.o && (e.bld || U[e.type].cargo)) { if (!ow.alert || this.tick - ow.alert.t > 10 * TK) this.emit('alert', { o: e.o, x: p[0], y: p[1] }); const q = this.pos(src); if (!ow.alert || this.tick - ow.alert.t > TK) ow.alert = { t: this.tick, x: q[0], y: q[1] }; }
       if (src && !e.bld && src.o !== e.o && src.hp > 0 && e.ord.k === 'idle' && !e.tid && U[e.type].wpn && this.canHit(U[e.type].wpn, src)) e.tid = src.id;
       if (e.hp <= 0) {
-        this.emit('die', { x: p[0], y: p[1], o: e.o, bld: !!e.bld, type: e.type });
+        this.emit('die', { ang: e.ang, x: p[0], y: p[1], o: e.o, bld: !!e.bld, type: e.type });
         ow.stat.lost++; if (src && src.o !== e.o) { const st = this.owners[src.o].stat; if (e.bld) st.razed++; else st.kills++; if (!src.bld) { src.kills += e.bld ? 2 : (U[e.type].cost > 600 ? 2 : 1); const r = src.kills >= 10 ? 2 : src.kills >= 4 ? 1 : 0; if (r > src.rank) { src.rank = r; this.emit('rank', { x: src.x, y: src.y, o: src.o }); } } }
         if (e.bld) this.removeBld(e); else this.byId.delete(e.id);
       }

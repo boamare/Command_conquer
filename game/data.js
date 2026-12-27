@@ -48,10 +48,10 @@ SF.MUL = {
 };
 
 SF.OWNERS = [
-  { name: 'Tidewardens', main: '#1fa3a3', dark: '#0d5c63', light: '#7fe0d6' },
-  { name: 'Kiln Company', main: '#d9532c', dark: '#7d2814', light: '#ffab7d' },
-  { name: 'Hollow Choir', main: '#7d5bc4', dark: '#432d78', light: '#c3aaf2' },
-  { name: 'Drift Guild', main: '#c79a1e', dark: '#6d5209', light: '#f6d873' }
+  { name: 'Tidewardens', main: '#3f918c', paint: '#58b3ab', dark: '#0d5c63', light: '#7fe0d6' },
+  { name: 'Kiln Company', main: '#b9543a', paint: '#d96a45', dark: '#7d2814', light: '#ffab7d' },
+  { name: 'Hollow Choir', main: '#7a63ad', paint: '#9c84d4', dark: '#432d78', light: '#c3aaf2' },
+  { name: 'Drift Guild', main: '#bd9238', paint: '#dfb04a', dark: '#6d5209', light: '#f6d873' }
 ];
 SF.DIFF = {
   easy:   { label: 'Calm',   income: 0.75, first: 400, wave: 4,  think: 2.5, maxWave: 14, army: 20 },
