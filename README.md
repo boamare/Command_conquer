@@ -9,13 +9,25 @@ Copy `dist/saltfront.apk` to the tablet, open it, and allow installs from that a
 Needs Android 7.0 or newer with an up-to-date Android System WebView. Solo play works offline; online matches need
 an internet connection.
 
+## Factions
+| | Tidewardens | Kiln Company | Drift Guild |
+|---|---|---|---|
+| Strength | defence | tanks | aircraft |
+| Look | pale concrete, painted steel, sheet-metal roofs | black iron, brick, glowing furnaces | striped sailcloth, timber, brass |
+| Trait | structures mend themselves; a third tower type (Mole) | vehicles mend themselves out of battle | builds two tiles farther out; sees farther |
+| Only here | Longeye, Cairn, Mole | Slagger, Breaker, Leviathan | Glider, Kestrel, Nimbus |
+| Weakness | plain tanks, few aircraft | slow, one light aircraft, no mender | fragile structures and vehicles |
+
+Every faction fills the same roles (`role` in `game/data.js`) with its own structures and units; the rules and the computer
+commander only know roles. `node tests/balance.js` lets computer commanders fight each other and prints win rates.
+
 ## Website
 `game/` is also the website, https://saltfront.vercel.app/ (Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
 the same rooms; `#CODE` at the end of the address joins one directly.
 
 ## Online play
-Two to four players choose Play online and enter the same code. Player 1 picks the map and starts. Everyone needs the
+Two to four players choose Play online and enter the same code. Everyone picks a faction, player 1 picks the map and starts. Everyone needs the
 same version (`SF.VERSION` in `game/data.js`).
 There is no server of our own: messages go through the public MQTT relays listed at the top of `game/net.js`, which are
 free test services without any guarantee. Messages are encrypted with a key derived from the code, so the relays see
@@ -25,11 +37,12 @@ only IP addresses and unreadable data; short or obvious codes can be guessed. Ev
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
   `data.js` holds all unit and structure numbers, so it is the place to tune balance.
-- `art/` - 3D source models (three.js) and the renderer that turns them into `game/sprites/`. To change the art, run
+- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` the other two) and the renderer that turns them into `game/sprites/`. To change the art, run
   `npm install` in `art/`, then `node art/render.js [name ...]` and `node android/icon.js`. three.js is not shipped in the app.
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
-- `tests/ui.test.js` - touch-input run of the real page (needs Playwright).
+- `tests/balance.js` - win rates between factions, for tuning.
+- `tests/ui.test.js` - touch-input run of the real page (needs Playwright; `FAC=0|1|2` picks the faction).
 - `tests/net.test.js`, `tests/online.test.js`, `tests/web.test.js` - online play and the website against a local relay; run `npm install` in `tests/` first.
 
 ## Signing

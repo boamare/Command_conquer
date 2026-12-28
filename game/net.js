@@ -36,10 +36,11 @@
     close() { this.dead = true; clearInterval(this.tm); clearTimeout(this.rt); const w = this.ws; this.ws = null; if (w) { try { if (w.readyState === 1) w.send(new Uint8Array([0xE0, 0])); w.close(); } catch (e) { /* closed */ } } }
   }
 
+  const fid = f => f === 1 || f === 2 ? f : 0; /* faction number from an untrusted message */
   /* ---- room: lobby first, then the match itself ---- */
   SF.Room = class {
     constructor(code, on) { /* on.change() lobby changed, on.start(config) match begins */
-      Object.assign(this, { code, on, id: hex(rnd(6)), state: 'connecting', relays: [], peers: new Map(), list: [], host: null, opt: null, note: '', q: Promise.resolve(), p: Promise.resolve(), born: 0, closed: false, seenAt: Date.now(), polled: Date.now() });
+      Object.assign(this, { code, on, id: hex(rnd(6)), state: 'connecting', relays: [], peers: new Map(), list: [], host: null, opt: null, note: '', q: Promise.resolve(), p: Promise.resolve(), born: 0, closed: false, fac: 0, seenAt: Date.now(), polled: Date.now() });
       this.init().catch(() => { this.state = 'failed'; this.note = 'This device cannot open a secure connection.'; this.on.change(); });
     }
     async init() {
@@ -57,15 +58,17 @@
     handle(m) {
       if (m.t === 'hi' && typeof m.id === 'string' && m.id !== this.id) {
         if (this.state === 'play') { if (this.isHost && !this.over) this.send(this.go.list.includes(m.id) ? this.go : { t: 'busy' }); return; }
-        const fresh = !this.peers.has(m.id); this.peers.set(m.id, { at: Date.now(), v: m.v }); if (m.host) { if (this.isHost && this.id < m.id) return; this.host = m.id; this.list = Array.isArray(m.list) ? m.list.slice(0, MAX) : []; this.opt = m.opt; } if (this.isHost) this.members(); if (fresh) this.hello(); this.on.change();
+        const fresh = !this.peers.has(m.id); this.peers.set(m.id, { at: Date.now(), v: m.v, f: fid(m.f) }); if (m.host) { if (this.isHost && this.id < m.id) return; this.host = m.id; this.list = Array.isArray(m.list) ? m.list.slice(0, MAX) : []; this.opt = m.opt; } if (this.isHost) this.members(); if (fresh) this.hello(); this.on.change();
       } else if (m.t === 'bye' && this.state !== 'play') { this.peers.delete(m.id); if (this.host === m.id) { this.host = null; this.list = []; this.born = Date.now(); } if (this.isHost) this.members(); this.on.change(); }
       else if (m.t === 'busy' && this.state === 'lobby' && !this.isHost) { this.busy = Date.now(); this.on.change(); }
       else if (m.t === 'go' && this.state === 'lobby' && Array.isArray(m.list) && m.list.includes(this.id) && m.v === SF.VERSION) this.begin(m);
       else if (this.state === 'play' && m.g === this.go.g) this.match(m);
     }
-    hello() { this.send({ t: 'hi', id: this.id, v: SF.VERSION, host: this.isHost, list: this.isHost ? this.list : undefined, opt: this.isHost ? this.opt : undefined }); }
+    hello() { this.send({ t: 'hi', id: this.id, v: SF.VERSION, f: this.fac, host: this.isHost, list: this.isHost ? this.list : undefined, opt: this.isHost ? this.opt : undefined }); }
     members() { const ok = id => id === this.id || (this.peers.has(id) && this.peers.get(id).v === SF.VERSION); this.list = this.list.filter(ok); if (!this.list.includes(this.id)) this.list.unshift(this.id); for (const id of this.peers.keys()) if (ok(id) && !this.list.includes(id) && this.list.length < MAX) this.list.push(id); }
     get mismatch() { for (const p of this.peers.values()) if (p.v !== SF.VERSION) return true; return false; }
+    setFac(f) { this.fac = fid(f); this.hello(); }
+    facOf(id) { return id === this.id ? this.fac : this.peers.has(id) ? this.peers.get(id).f : 0; }
     setOpt(o) { this.opt = o; if (this.isHost) this.hello(); }
     poll() {
       const n = Date.now(), gap = n - this.polled; this.polled = n; if (this.online && gap < 5000) this.seenAt = n;
@@ -73,12 +76,12 @@
         if (this.busy && n - this.busy > 6000) { this.busy = 0; this.on.change(); } if (!this.host && this.online && !this.busy && n - this.born > 2500) { this.host = this.id; this.members(); this.on.change(); this.hello(); } if (n - (this.said || 0) > 1200) { this.said = n; this.hello(); } }
       else if (this.state === 'play') this.watch(n);
     }
-    start() { if (!this.isHost || this.list.length < 2) return; const go = { t: 'go', v: SF.VERSION, g: hex(rnd(6)), seed: (rnd(4).reduce((a, b) => a * 256 + b, 0) >>> 1), list: this.list.slice(), opt: this.opt }; this.send(go); this.begin(go); }
+    start() { if (!this.isHost || this.list.length < 2) return; const go = { t: 'go', v: SF.VERSION, g: hex(rnd(6)), seed: (rnd(4).reduce((a, b) => a * 256 + b, 0) >>> 1), list: this.list.slice(), f: this.list.map(id => this.facOf(id)), opt: this.opt }; this.send(go); this.begin(go); }
 
     /* ---- lockstep ---- */
     begin(go) {
       const o = go.opt || {}, H = go.list.length; if (H < 2 || H > MAX) return; this.go = go; this.state = 'play'; this.me = go.list.indexOf(this.id); this.turns = go.list.map(() => { const a = []; for (let i = 0; i < DELAY; i++) a[i] = []; return a; }); this.quit = go.list.map(() => Infinity); this.drops = {}; this.hashes = {}; this.theirs = go.list.map(() => ({})); this.out = []; this.turn = 0; this.stall = 0; this.lost = null; this.over = false; this.seenAt = Date.now();
-      this.on.start({ size: SF.SIZES[o.size] || 64, seed: go.seed >>> 0, humans: H, me: this.me, enemies: Math.max(0, Math.min(MAX - H, o.enemies | 0)), diff: SF.DIFF[o.diff] ? o.diff : 'easy', credits: [2500, 4000, 8000].includes(o.credits) ? o.credits : 4000 });
+      this.on.start({ factions: go.list.map((_, i) => fid((go.f || [])[i])), size: SF.SIZES[o.size] || 64, seed: go.seed >>> 0, humans: H, me: this.me, enemies: Math.max(0, Math.min(MAX - H, o.enemies | 0)), diff: SF.DIFF[o.diff] ? o.diff : 'easy', credits: [2500, 4000, 8000].includes(o.credits) ? o.credits : 4000 });
     }
     push(c) { if (this.out.length < 40) this.out.push(JSON.parse(JSON.stringify(c))); }
     missing(n) { const L = []; for (let p = 0; p < this.turns.length; p++) if (n <= this.quit[p] && this.drops[p] === undefined && !this.turns[p][n]) L.push(p); return L; }

@@ -18,12 +18,13 @@
       this.owners = [];
       for (let i = 0; i < total; i++) {
         const [x, y] = m.starts[order[i]];
-        this.owners.push({ id: i, human: i < humans, credits: o.credits, alive: true, home: [x, y], q: { b: [], i: [], v: [] }, ready: null, made: 0,
+        const w = (o.factions || [])[i], f = w === undefined && i === 0 ? 0 : w === 0 || w === 1 || w === 2 ? w : Math.floor(this.rand() * 3); /* anything else means random */
+        this.owners.push({ id: i, f, human: i < humans, credits: o.credits, alive: true, home: [x, y], q: { b: [], i: [], v: [] }, ready: null, made: 0,
           stat: { kills: 0, lost: 0, razed: 0, salt: 0, built: 0 }, alert: null, ai: i >= humans ? { next: 0, wave: 0, target: -1 } : null });
-        this.addBld(i, 'anchor', x - 1, y - 1);
+        this.addBld(i, SF.kind(f, 'anchor'), x - 1, y - 1);
         const sx = x < m.N / 2 ? 1 : -1, sy = y < m.N / 2 ? 1 : -1;
-        for (let k = 0; k < 3; k++) this.addUnit(i, 'picket', x + 0.5 + sx * (2.6 + k * 0.5), y + 0.5 + sy * (3 - k * 0.5));
-        this.addUnit(i, 'skiff', x + 0.5 + sx * 3.4, y + 0.5 + sy * 3.4);
+        for (let k = 0; k < 3; k++) this.addUnit(i, SF.kind(f, 'rifle'), x + 0.5 + sx * (2.6 + k * 0.5), y + 0.5 + sy * (3 - k * 0.5));
+        this.addUnit(i, SF.FACTIONS[f].scout, x + 0.5 + sx * 3.4, y + 0.5 + sy * 3.4);
       }
       this.vision();
     }
@@ -41,7 +42,7 @@
       return JSON.stringify(o);
     }
     load(s) {
-      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false;
+      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) if (w.f === undefined) w.f = 0; /* saved before there were factions */
       this.init(); this.exp.set(o.exp); for (const u of this.units) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
     }
     /* seeded, part of the match state */
@@ -67,16 +68,18 @@
       if (e.bld) { const d = B[e.type]; return M.hyp(Math.max(e.x - x, 0, x - e.x - d.w), Math.max(e.y - y, 0, y - e.y - d.h)); }
       return Math.max(0, M.hyp(e.x - x, e.y - y) - U[e.type].r);
     }
-    has(o, type) { return this.blds.some(b => b.o === o && b.type === type); }
-    count(o, type) { let n = 0; for (const b of this.blds) if (b.o === o && b.type === type) n++; return n; }
+    has(o, role) { return this.blds.some(b => b.o === o && B[b.type].role === role); }
+    count(o, role) { let n = 0; for (const b of this.blds) if (b.o === o && B[b.type].role === role) n++; return n; }
+    kind(o, role) { return SF.kind(this.owners[o].f, role); }
     armyCount(o) { let n = 0; for (const u of this.units) if (u.o === o) n++; return n; }
     power(o) { let s = 0, u = 0; for (const b of this.blds) if (b.o === o) { const p = B[b.type].power; if (p > 0) s += p * (0.4 + 0.6 * b.hp / b.max); else u -= p; } return { sup: Math.round(s), use: u, low: u > Math.round(s) }; }
 
     /* ---------- commands ---------- */
     unlocked(o, type) {
       const isB = !!B[type], d = isB ? B[type] : U[type];
-      if (isB && !this.has(o, 'anchor')) return 'Anchor'; if (!isB && !this.has(o, d.from)) return B[d.from].name;
-      for (const n of d.need || []) if (!this.has(o, n)) return B[n].name; return null;
+      const nm = role => B[this.kind(o, role)].name; if (d.f !== this.owners[o].f) return 'another faction';
+      if (isB && !this.has(o, 'anchor')) return nm('anchor'); if (!isB && !this.has(o, d.from)) return nm(d.from);
+      for (const n of d.need || []) if (!this.has(o, n)) return nm(n); return null;
     }
     /* why an order for this type would be refused, or null */
     refuse(o, type) {
@@ -103,17 +106,17 @@
       return null;
     }
     inReach(o, type, x, y) {
-      const d = B[type]; for (const b of this.blds) if (b.o === o && !B[b.type].turret) { const e = B[b.type], gx = Math.max(b.x - x - d.w, x - b.x - e.w), gy = Math.max(b.y - y - d.h, y - b.y - e.h); if (Math.max(gx, gy) < SF.BUILD_RADIUS) return true; } return false;
+      const d = B[type], R = SF.BUILD_RADIUS + SF.FACTIONS[this.owners[o].f].reach; for (const b of this.blds) if (b.o === o && !B[b.type].turret) { const e = B[b.type], gx = Math.max(b.x - x - d.w, x - b.x - e.w), gy = Math.max(b.y - y - d.h, y - b.y - e.h); if (Math.max(gx, gy) < R) return true; } return false;
     }
     /* every tile that some legal placement would cover: 1 = buildable, 2 = in reach but obstructed */
     buildZone(o, type, anywhere) {
       const N = this.N, d = B[type], z = new Uint8Array(N * N); for (let y = 1; y <= N - d.h; y++) for (let x = 1; x <= N - d.w; x++) { if (!anywhere && !this.inReach(o, type, x, y)) continue; const ok = !this.obstacle(o, type, x, y); for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) { const k = j * N + i; if (ok) z[k] = 1; else if (!z[k] && this.exp[k]) z[k] = 2; } } return z;
     }
-    /* Founder: drive to the spot, then unfold into an Anchor */
-    found(u, x, y) { if (this.obstacle(u.o, 'anchor', x, y)) return false; const d = B.anchor; this.setMove(u, 'found', x + d.w / 2, y + d.h / 2); u.ord.bx = x; u.ord.by = y; return true; }
+    /* base vehicle: drive to the spot, then unfold into a new headquarters */
+    found(u, x, y) { const t = U[u.type].founds, d = B[t]; if (this.obstacle(u.o, t, x, y)) return false; this.setMove(u, 'found', x + d.w / 2, y + d.h / 2); u.ord.bx = x; u.ord.by = y; return true; }
     stepFound(u, o) {
       const L = M.hyp(o.x - u.x, o.y - u.y), stop = () => { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; };
-      if (L < 1.2) { if (this.obstacle(u.o, 'anchor', o.bx, o.by)) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); return; } u.hp = 0; this.byId.delete(u.id); const b = this.addBld(u.o, 'anchor', o.bx, o.by); this.owners[u.o].stat.built++; this.emit('placed', { x: b.cx, y: b.cy, o: u.o }); this.emit('founded', { x: b.cx, y: b.cy, o: u.o }); return; }
+      if (L < 1.2) { if (this.obstacle(u.o, U[u.type].founds, o.bx, o.by)) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); return; } u.hp = 0; this.byId.delete(u.id); const b = this.addBld(u.o, U[u.type].founds, o.bx, o.by); this.owners[u.o].stat.built++; this.emit('placed', { x: b.cx, y: b.cy, o: u.o }); this.emit('founded', { x: b.cx, y: b.cy, o: u.o }); return; }
       if (this.go(u, o.x, o.y, o.gt)) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); return; }
       if (this.tick % 20 === u.id % 20) { const m = M.hyp(u.x - (u.lx || 0), u.y - (u.ly || 0)); u.lx = u.x; u.ly = u.y; u.stuck = m < 0.15 ? u.stuck + 1 : 0; if (u.stuck > 12) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); } }
     }
@@ -121,9 +124,9 @@
     place(o, x, y) {
       const ow = this.owners[o], type = ow.ready; if (!type || !this.canPlace(o, type, x, y)) return null;
       ow.ready = null; ow.stat.built++; const b = this.addBld(o, type, x, y); this.emit('placed', { x: b.cx, y: b.cy, o });
-      if (type === 'press') this.spawn(o, 'raker', b); return b;
+      if (B[type].role === 'press') this.spawn(o, this.kind(o, 'raker'), b); return b;
     }
-    sell(b) { if (b.type === 'anchor') return; this.owners[b.o].credits += Math.round(B[b.type].cost * 0.5 * b.hp / b.max); this.emit('sold', { x: b.cx, y: b.cy, o: b.o }); this.removeBld(b); }
+    sell(b) { if (B[b.type].role === 'anchor') return; this.owners[b.o].credits += Math.round(B[b.type].cost * 0.5 * b.hp / b.max); this.emit('sold', { x: b.cx, y: b.cy, o: b.o }); this.removeBld(b); }
     freeNear(x, y, skip) { /* nearest open tile centre, spiral */
       const X = Math.max(0, Math.min(this.N - 1, x | 0)), Y = Math.max(0, Math.min(this.N - 1, y | 0));
       for (let r = 0; r < this.N; r++) { let best = null, bd = INF; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = X + i, b = Y + j; if (this.isBlocked(a, b) || (skip && skip.has(b * this.N + a))) continue; const d = M.hyp(a + 0.5 - x, b + 0.5 - y); if (d < bd) { bd = d; best = [a + 0.5, b + 0.5]; } } if (best) return best; }
@@ -151,7 +154,7 @@
       const ow = this.owners[o]; if (!ow || !ow.alive || !c || typeof c !== 'object') return; const own = (t, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k), num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= this.N;
       const e = id => { const x = this.byId.get(id); return x && x.o === o ? x : null; }, us = () => { const seen = new Set(); return (Array.isArray(c.u) ? c.u.slice(0, 200) : []).map(e).filter(x => x && !x.bld && !seen.has(x) && seen.add(x)); }, b = e(c.id), at = num(c.x) && num(c.y);
       switch (c.k) {
-        case 'buy': if ((own(B, c.t) && c.t !== 'anchor') || own(U, c.t)) this.enqueue(o, c.t); break;
+        case 'buy': if ((own(B, c.t) && B[c.t].role !== 'anchor') || own(U, c.t)) this.enqueue(o, c.t); break;
         case 'cancel': if (own(B, c.t) || own(U, c.t)) this.cancel(o, c.t); break;
         case 'place': if (at && c.t === ow.ready) this.place(o, c.x | 0, c.y | 0); break;
         case 'sell': if (b && b.bld) this.sell(b); break;
@@ -221,15 +224,15 @@
       let best = null, bs = INF; const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y;
       for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue;
         const sc = d + (U[e.type].wpn ? 0 : 2.5) - SF.MUL[w.kind][U[e.type].armor] * 2; if (sc < bs) { bs = sc; best = e; } }
-      for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
+      for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' || w.kind === 'bomb' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
       return best;
     }
     fire(s, w, e) {
       const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y, p = this.pos(e), a = s.bld ? s.ang : (U[s.type].turret ? s.ta : s.ang), dmg = w.dmg * (1 + (s.rank || 0) * 0.2), m = s.bld ? 0.4 : U[s.type].r;
       const fx = x + M.cos(a) * m, fy = y + M.sin(a) * m; s.cd = w.cd * (0.92 + this.rand() * 0.16); s.fired = this.tick;
       this.emit('fire', { s: s.type, tf: !e.bld && !!U[e.type].fly, k: w.kind, x: fx, y: fy, tx: p[0], ty: p[1], a, o: s.o });
-      if (w.kind === 'bullet' || w.kind === 'beam' || w.kind === 'long') this.damage(e, dmg, w.kind, s);
-      else { const L = M.hyp(p[0] - x, p[1] - y), v = w.kind === 'pierce' ? 9 : w.kind === 'siege' ? 6 : w.kind === 'charge' ? 4 : 13; this.shots.push({ k: w.kind, x0: fx, y0: fy, x: fx, y: fy, px: fx, py: fy, tx: p[0], ty: p[1], tid: e.id, n: Math.max(2, Math.round(L / v * TK)), i: 0, dmg, sp: w.splash || 0, src: s.id, o: s.o }); }
+      if (w.kind === 'bullet' || w.kind === 'beam' || w.kind === 'long' || w.kind === 'flame' || w.kind === 'arc') this.damage(e, dmg, w.kind, s);
+      else { const L = M.hyp(p[0] - x, p[1] - y), v = w.kind === 'pierce' ? 9 : w.kind === 'siege' ? 6 : w.kind === 'charge' ? 4 : w.kind === 'bomb' ? 2.2 : 13; this.shots.push({ k: w.kind, x0: fx, y0: fy, x: fx, y: fy, px: fx, py: fy, tx: p[0], ty: p[1], tid: e.id, n: Math.max(2, Math.round(L / v * TK)), i: 0, dmg, sp: w.splash || 0, src: s.id, o: s.o }); }
     }
     damage(e, dmg, kind, src) {
       if (e.hp <= 0) return; const arm = e.bld ? 'struct' : U[e.type].armor; e.hp -= dmg * SF.MUL[kind][arm] * (1 - 0.12 * (e.rank || 0)); e.hit = this.tick;
@@ -259,17 +262,19 @@
       const low = this.pow[o.id].low ? 0.5 : 1;
       for (const c of ['b', 'i', 'v']) { const it = o.q[c][0]; if (!it || (c === 'b' && o.ready)) continue; const from = c === 'b' ? 'anchor' : c === 'i' ? 'muster' : 'dock', n = this.count(o.id, from); if (!n) continue;
         it.p += DT * low * (1 + 0.5 * (n - 1)); const d = c === 'b' ? B[it.t] : U[it.t];
-        if (it.p >= d.time) { o.q[c].shift(); if (c === 'b') { o.ready = it.t; this.emit('ready', { o: o.id, type: it.t }); } else { const ps = this.blds.filter(b => b.o === o.id && b.type === from), b = ps[o.made++ % ps.length]; this.spawn(o.id, it.t, b); this.emit('unit', { o: o.id, type: it.t, x: b.cx, y: b.cy }); } } }
+        if (it.p >= d.time) { o.q[c].shift(); if (c === 'b') { o.ready = it.t; this.emit('ready', { o: o.id, type: it.t }); } else { const ps = this.blds.filter(b => b.o === o.id && B[b.type].role === from), b = ps[o.made++ % ps.length]; this.spawn(o.id, it.t, b); this.emit('unit', { o: o.id, type: it.t, x: b.cx, y: b.cy }); } } }
     }
     stepBld(b) {
       if (b.hp <= 0) return; const d = B[b.type], o = this.owners[b.o];
       if (b.repair) { if (b.hp >= b.max) b.repair = false; else { const c = d.cost ? d.cost * 0.4 * (b.max * 0.04 * DT) / b.max : 0.3 * DT * 10; if (o.credits >= c) { o.credits -= c; b.hp = Math.min(b.max, b.hp + b.max * 0.04 * DT); } } }
-      if (!d.wpn || this.tick - b.born < TK) return; const w = d.wpn; if (b.cd > 0) b.cd -= DT; if (b.type === 'lance' && this.pow[b.o] && this.pow[b.o].low) { b.off = 1; return; } b.off = 0;
-      let e = b.tid && this.byId.get(b.tid); if (e && this.dist(b, e) > w.range) e = null; if (!e && (this.tick + b.id) % 5 === 0) e = this.acquire(b, w, w.range); b.tid = e ? e.id : 0;
+      const m = SF.FACTIONS[o.f].mend.bld; if (m && b.hp < b.max && this.tick - b.hit > 8 * TK) b.hp = Math.min(b.max, b.hp + b.max * m * DT);
+      if (!d.wpn || this.tick - b.born < TK) return; const w = d.wpn; if (b.cd > 0) b.cd -= DT; if (d.grid && this.pow[b.o] && this.pow[b.o].low) { b.off = 1; return; } b.off = 0;
+      let e = b.tid && this.byId.get(b.tid); if (e && (this.dist(b, e) > w.range || (w.min && this.dist(b, e) < w.min))) e = null; if (!e && (this.tick + b.id) % 5 === 0) e = this.acquire(b, w, w.range); b.tid = e ? e.id : 0;
       if (e) { const p = this.pos(e), want = M.atan(p[1] - b.cy, p[0] - b.cx), a = angDiff(b.ang, want); b.ang += Math.max(-0.35, Math.min(0.35, a)); if (Math.abs(a) < 0.3 && b.cd <= 0) this.fire(b, w, e); }
     }
     stepUnit(u) {
       const d = U[u.type], w = d.wpn, o = u.ord; if (u.cd > 0) u.cd -= DT; if (u.rank === 2 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.012 * DT);
+      const m = SF.FACTIONS[this.owners[u.o].f].mend[d.cat]; if (m && u.hp < u.max && this.tick - u.hit > 8 * TK) u.hp = Math.min(u.max, u.hp + u.max * m * DT);
       if (!d.fly && this.isBlocked(u.x, u.y)) { const p = this.freeNear(u.x, u.y), L = M.hyp(p[0] - u.x, p[1] - u.y) || 1; u.x += (p[0] - u.x) / L * 0.12; u.y += (p[1] - u.y) / L * 0.12; u.los = undefined; return; }
       if (o.k === 'found') return this.stepFound(u, o);
       if (d.cargo && o.k === 'harvest') return this.stepRaker(u, d);
@@ -305,10 +310,10 @@
       let best = -1, bs = INF; const N = this.N; for (let i = 0; i < this.bloom.length; i++) { if (this.bloom[i] < 25 || this.blocked[i]) continue; const x = i % N + 0.5, y = ((i / N) | 0) + 0.5, s = M.hyp(x - u.x, y - u.y) + M.hyp(x - ref[0], y - ref[1]) * 1.3 - Math.min(this.bloom[i], 200) * 0.005; if (s >= bs) continue; if (this.units.some(v => v !== u && v.ord.f === i && v.o === u.o)) continue; bs = s; best = i; } return best;
     }
     stepRaker(u, d) {
-      const o = u.ord, N = this.N; let press = null, pd = INF; for (const b of this.blds) if (b.o === u.o && b.type === 'press') { const D = M.hyp(b.cx - u.x, b.cy - u.y); if (D < pd) { pd = D; press = b; } }
+      const o = u.ord, N = this.N; let press = null, pd = INF; for (const b of this.blds) if (b.o === u.o && B[b.type].role === 'press') { const D = M.hyp(b.cx - u.x, b.cy - u.y); if (D < pd) { pd = D; press = b; } }
       if (!press) return; if (u.cargo >= d.cargo) o.home = 1;
       if (o.home) { if (u.cargo <= 0) { o.home = 0; u.los = undefined; return; }
-        const y = press.y + B.press.h, dk = this.isBlocked(press.cx, y + 0.5) ? this.freeNear(press.cx, y + 0.5) : [press.cx, y + 0.5];
+        const y = press.y + B[press.type].h, dk = this.isBlocked(press.cx, y + 0.5) ? this.freeNear(press.cx, y + 0.5) : [press.cx, y + 0.5];
         if (M.hyp(dk[0] - u.x, dk[1] - u.y) > 1.5) { this.go(u, dk[0], dk[1], this.tileOf(dk[0], dk[1])); return; }
         const a = Math.min(u.cargo, 240 * DT), ow = this.owners[u.o], g = a * (ow.ai ? SF.DIFF[this.diff].income : 1); u.cargo -= a; ow.credits += g; ow.stat.salt += g; if (this.tick % 10 === 0) this.emit('unload', { o: u.o, x: press.cx, y: press.cy }); return; }
       if (o.f === undefined || o.f < 0 || this.bloom[o.f] < 1) { if (o.f === -1 && (this.tick + u.id) % 40) return; o.f = this.findBloom(u, [press.cx, press.cy]); u.los = undefined; if (o.f < 0) { if (u.cargo > 0) o.home = 1; return; } }

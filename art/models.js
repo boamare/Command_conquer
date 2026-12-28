@@ -4,20 +4,21 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 export const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /* ---- weathered surface textures ---- */
-function tex(seed, base, o = {}) {
+export function tex(seed, base, o = {}) {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, N, N);
   for (let i = 0; i < (o.blot ?? 90); i++) { const x = r() * N, y = r() * N, q = 8 + r() * 46, d = r() < 0.6; const f = g.createRadialGradient(x, y, 0, x, y, q); f.addColorStop(0, d ? `rgba(30,22,18,${0.13 * (o.dirt ?? 1)})` : 'rgba(255,248,235,.09)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
   if (o.streak) for (let i = 0; i < o.streak; i++) { const x = r() * N, y = r() * N * 0.5, h = 30 + r() * 120, f = g.createLinearGradient(0, y, 0, y + h); f.addColorStop(0, `rgba(80,42,22,${0.1 + r() * 0.24})`); f.addColorStop(1, 'rgba(80,42,22,0)'); g.fillStyle = f; g.fillRect(x, y, 1 + r() * 5, h); }
   if (o.panel) { g.lineWidth = 2; for (let i = 0; i <= o.panel; i++) { const p = i / o.panel * N; g.strokeStyle = 'rgba(15,12,14,.5)'; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, N); g.moveTo(0, p); g.lineTo(N, p); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(p + 2, 0); g.lineTo(p + 2, N); g.moveTo(0, p + 2); g.lineTo(N, p + 2); g.stroke(); } }
   if (o.rib) for (let i = 0; i < o.rib; i++) { const p = i / o.rib * N, w = N / o.rib, f = g.createLinearGradient(p, 0, p + w, 0); f.addColorStop(0, 'rgba(0,0,0,.4)'); f.addColorStop(0.35, 'rgba(255,255,255,.18)'); f.addColorStop(0.75, 'rgba(0,0,0,.03)'); f.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = f; g.fillRect(p, 0, w, N); }
   for (let i = 0; i < (o.chip ?? 0); i++) { g.fillStyle = r() < 0.5 ? 'rgba(66,48,40,.75)' : 'rgba(250,245,235,.5)'; const e = r() < 0.5; g.fillRect(e ? (r() < 0.5 ? r() * 9 : N - r() * 12) : r() * N, e ? r() * N : (r() < 0.5 ? r() * 9 : N - r() * 12), 1 + r() * 7, 1 + r() * 4); }
+  if (o.brick) { const h = N / o.brick, w = h * 2.2; for (let y = 0; y < o.brick; y++) for (let x = -1; x < N / w + 1; x++) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(20,10,8,${v * 0.5})` : `rgba(255,190,150,${(v - 0.5) * 0.35})`; g.fillRect((x + (y % 2) / 2) * w, y * h, w, h); g.strokeStyle = 'rgba(35,24,20,.75)'; g.lineWidth = 2.5; g.strokeRect((x + (y % 2) / 2) * w, y * h, w, h); } }
   const im = g.getImageData(0, 0, N, N); for (let i = 0; i < im.data.length; i += 4) { const n = (r() - 0.5) * (o.grain ?? 14); im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /* where team paint has worn through to primer and bare metal: white keeps the owner's colour, black does not */
 function wear(seed, amt) { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), r = rng(seed + 900); g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); for (let i = 0; i < amt; i++) { const e = r() < 0.55, x = e && r() < 0.5 ? (r() < 0.5 ? 0 : N) : r() * N, y = e ? (r() < 0.5 ? 0 : N) : r() * N; for (let j = 0; j < 5; j++) { g.fillStyle = `rgba(0,0,0,${0.35 + r() * 0.5})`; g.beginPath(); g.ellipse(x + (r() - 0.5) * 22, y + (r() - 0.5) * 16, 1 + r() * 9, 1 + r() * 5, r() * 3, 0, 7); g.fill(); } } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return new T.MeshBasicMaterial({ map: t, side: T.DoubleSide, toneMapped: false }); }
-const mat = (t, rough, metal, x = {}) => { const m = new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: x.bump ?? 1.2, roughness: rough, metalness: metal, side: x.side ?? T.FrontSide }); m.userData.team = x.team ? wear(x.team, x.wear ?? 26) : null; return m; };
-const glow = (c, k = 1.6) => new T.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: k });
+export const mat = (t, rough, metal, x = {}) => { const m = new T.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: x.bump ?? 1.2, roughness: rough, metalness: metal, side: x.side ?? T.FrontSide }); m.userData.team = x.team ? wear(x.team, x.wear ?? 26) : null; return m; };
+export const glow = (c, k = 1.6) => new T.MeshStandardMaterial({ color: '#111', emissive: c, emissiveIntensity: k });
 export const M = {
   paint: mat(tex(1, '#c9c4ba', { panel: 2, chip: 70, streak: 34, dirt: 1.3, blot: 110, grain: 18 }), 0.6, 0.1, { team: 1, bump: 2.2 }), plate: mat(tex(2, '#c2bdb3', { chip: 80, streak: 40, dirt: 1.3, blot: 110, grain: 18 }), 0.62, 0.1, { team: 2, bump: 2 }), roof: mat(tex(3, '#bdb8ae', { rib: 12, streak: 90, chip: 40, dirt: 1.7, blot: 170, grain: 24 }), 0.7, 0.1, { team: 3, bump: 4, wear: 70 }), cloth: mat(tex(4, '#c4beb2', { grain: 34, blot: 130, dirt: 2.4 }), 0.95, 0, { team: 4, wear: 14, side: T.DoubleSide }),
   steel: mat(tex(5, '#8d8b88', { chip: 30, streak: 20 }), 0.42, 0.6), dark: mat(tex(6, '#4a484a', { chip: 20 }), 0.55, 0.4), tread: mat(tex(7, '#3b3734', { rib: 14, grain: 24 }), 0.95, 0.05, { bump: 4 }), rubber: mat(tex(8, '#2e2b2a', { grain: 22 }), 0.95, 0),
@@ -25,7 +26,7 @@ export const M = {
   glass: new T.MeshStandardMaterial({ color: '#1b2c33', roughness: 0.12, metalness: 0.6 }), lamp: glow('#ffc873'), red: glow('#ff5a38'), hot: glow('#ff9a4a', 2.4), medic: glow('#5fd08a', 0.9), bloom: mat(tex(18, '#d9788a', { grain: 60 }), 0.7, 0), black: new T.MeshStandardMaterial({ color: '#141214', roughness: 1 })
 };
 /* ---- building blocks ---- */
-class Kit extends T.Group {
+export class Kit extends T.Group {
   put(geo, m, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); this.add(o); return o; }
   box(w, h, d, m, x, y, z, ry = 0, rx = 0, rz = 0) { const b = Math.min(w, h, d) * 0.16; return this.put(new RoundedBoxGeometry(w, h, d, 2, b), m, x, y + h / 2, z, rx, ry, rz); }
   cyl(r, h, m, x, y, z, r2 = r, n = 28) { return this.put(new T.CylinderGeometry(r2, r, h, n), m, x, y + h / 2, z); }
@@ -36,7 +37,7 @@ class Kit extends T.Group {
   track(L, w, h, x, z) { const s = new T.Shape(), r = h / 2; s.moveTo(-L / 2 + r, -r); s.lineTo(L / 2 - r, -r); s.absarc(L / 2 - r, 0, r, -Math.PI / 2, Math.PI / 2); s.lineTo(-L / 2 + r, r); s.absarc(-L / 2 + r, 0, r, Math.PI / 2, Math.PI * 1.5); const g = new T.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 10 }); this.put(g, M.rubber, x, r, z - w / 2);
     const n = Math.round(L / 0.045); for (let i = 0; i < n; i++) this.put(new T.BoxGeometry(0.024, 0.02, w * 1.06), M.tread, x - L / 2 + r * 0.6 + (L - r * 1.2) * i / (n - 1), h, z); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 2.4 + (e < 0 ? Math.PI : 0); this.put(new T.BoxGeometry(0.02, 0.024, w * 1.06), M.tread, x + e * (L / 2 - r) + Math.cos(a) * r, r + Math.sin(a) * r, z, 0, 0, a); } for (let i = 0; i < 4; i++) this.put(new T.CylinderGeometry(r * 0.62, r * 0.62, w * 1.08, 14), M.steel, x - L / 2 + r + (L - 2 * r) * i / 3, r, z, Math.PI / 2); }
 }
-const kit = f => { const k = new Kit(); f(k); return k; };
+export const kit = f => { const k = new Kit(); f(k); return k; };
 
 /* ---- crews ---- */
 function crew(kind, phase) { /* phase null = standing */
@@ -116,4 +117,4 @@ export function rock(v) { const r = rng(v * 97 + 5); return kit(k => { const n =
 const bm = ['#c9566e', '#d9788a', '#b8486a'].map((c, i) => mat(tex(40 + i, c, { grain: 50, blot: 60 }), 0.62, 0, { bump: 2 })), tipM = mat(tex(44, '#f3d9d2', { grain: 40 }), 0.5, 0), crust = mat(tex(45, '#d8bdb4', { grain: 50 }), 0.9, 0);
 export function bloom(v, lvl) { const r = rng(v * 31 + 7); return kit(k => { const n = [3, 6, 9][lvl]; for (let i = 0; i < n; i++) { const X = (r() - 0.5) * 0.8, Z = (r() - 0.5) * 0.74, S = 0.12 + r() * 0.07 + lvl * 0.02, m = bm[r() * 3 | 0]; k.put(new T.SphereGeometry(S * 0.75, 12, 8), crust, X, 0, Z).scale.y = 0.35; const grow = (p, d, L, w, dep) => { const e = p.clone().addScaledVector(d, L); k.rod(p.toArray(), e.toArray(), w, m, w * 0.72); k.put(new T.SphereGeometry(w * (dep ? 0.75 : 0.95), 7, 5), dep ? m : tipM, ...e.toArray()); if (dep) for (let j = 0; j < 3; j++) grow(e, d.clone().add(new T.Vector3((r() - 0.5) * 1.5, r() * 0.35, (r() - 0.5) * 1.5)).normalize(), L * (0.6 + r() * 0.25), w * 0.7, dep - 1); }; for (let j = 0; j < 3; j++) { const a = r() * 6.283; grow(new T.Vector3(X, 0.01, Z), new T.Vector3(Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6).normalize(), S * 0.8, S * 0.21, 2); } } }); }
 export function debris(v) { return kit(k => { const r = rng(v + 400); if (v === 0) { for (let i = 0; i < 5; i++) { const g = new T.TorusGeometry(0.3 - Math.abs(i - 2) * 0.035, 0.02, 6, 16, 2.5); k.put(g, M.wood, -0.36 + i * 0.18, 0.02, 0, 0, Math.PI / 2, 0).rotation.z = 0.3; } k.rod([-0.48, 0.02, 0.0], [0.5, 0.05, 0.02], 0.03, M.wood); } else if (v === 1) { k.put(new T.SphereGeometry(0.14, 18, 12), M.rust, 0, 0.07, 0); k.rod([0, 0.15, 0], [0.12, 0.36, 0.03], 0.02, M.rust); k.put(new T.TorusGeometry(0.13, 0.02, 8, 18), M.dark, 0, 0.08, 0, 1.3); } else for (let i = 0; i < 9; i++) { const s = 0.02 + r() * 0.05; k.put(new T.DodecahedronGeometry(s), rockM[i % 2], (r() - 0.5) * 0.8, s * 0.4, (r() - 0.5) * 0.7, r() * 3, r() * 3); } }); }
-export { crew, V, bl };
+export { crew, V, bl, pad, door, win, gable, vent, crates, drums };
