@@ -45,11 +45,13 @@
     const hold = needF && (!n('anchor') || mine.length > 14) ? U[fndr].cost : save && !o.q.b.length && !o.ready ? B[want].cost : 0;
     /* weighted choice from the faction's unlocked units, leaning towards weapons that can reach the aircraft rivals field */
     let foe = 0, sky = 0; for (const u of S.units) if (u.o !== id && U[u.type].wpn) { foe += U[u.type].cost; if (U[u.type].fly) sky += U[u.type].cost; } const air = foe ? sky / foe : 0;
-    const choose = cat => { const L = []; let sum = 0; for (const t in U) { const d = U[t]; if (d.f !== o.f || d.cat !== cat || !d.pick || S.unlocked(id, t) || (d.heal && mine.filter(u => u.type === t).length > 2)) continue; const w = d.pick * (d.wpn && d.wpn.air ? 1 + 2.5 * air : 1 - 0.6 * air); L.push([t, w]); sum += w; } let x = S.rand() * sum; for (const [t, w] of L) { x -= w; if (x <= 0) return t; } return L.length ? L[L.length - 1][0] : null; };
+    const choose = cat => { const L = []; let sum = 0; for (const t in U) { const d = U[t]; if (d.f !== o.f || d.cat !== cat || !d.pick || S.unlocked(id, t) || (d.heal && mine.filter(u => u.type === t).length > 2)) continue; const w = d.pick * (d.wpn && d.wpn.kind === 'flak' ? 0.5 + 5 * air : d.wpn && d.wpn.air ? 1 + 2.5 * air * SF.MUL[d.wpn.kind].air : 1 - 0.6 * air); L.push([t, w]); sum += w; } let x = S.rand() * sum; for (const [t, w] of L) { x -= w; if (x <= 0) return t; } return L.length ? L[L.length - 1][0] : null; };
     if (n('dock') && n('press') && rakers < Math.min(6, n('press') * 2) && !o.q.v.length) S.enqueue(id, raker);
     else if (n('dock') && o.q.v.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('v'); if (t && o.credits >= hold + U[t].cost) S.enqueue(id, t); }
-    if (n('muster') && o.q.i.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('i'); if (t && o.credits >= hold + U[t].cost && mine.length < SF.UNIT_CAP - 12) S.enqueue(id, t); }
+    const keen = !n('dock') || force < 6 || S.rand() < (SF.FACTIONS[o.f].foot || 1);
+    if (keen && n('muster') && o.q.i.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('i'); if (t && o.credits >= hold + U[t].cost && mine.length < SF.UNIT_CAP - 12) S.enqueue(id, t); }
     /* army */
+    for (const ch of S.chests) { if (ch.go > S.tick) continue; let b = null, bd = 9; for (const u of army) { if (u.wave) continue; const d = M.hyp(u.x - ch.x, u.y - ch.y); if (d < bd) { bd = d; b = u; } } if (b) { S.order([b], 'move', ch.x, ch.y); ch.go = S.tick + 20 * TK; } }
     const home = army.filter(u => !u.wave), idle = home.filter(u => u.ord.k === 'idle' && !u.tid);
     if (o.alert && S.tick - o.alert.t < 3 * TK) { const d = home.filter(u => u.ord.k === 'idle'); if (d.length) S.order(d, 'amove', o.alert.x, o.alert.y); }
     else { const C = S.N / 2, rx = o.home[0] + (C - o.home[0]) * 0.3, ry = o.home[1] + (C - o.home[1]) * 0.3, far = idle.filter(u => M.hyp(u.x - rx, u.y - ry) > 6); if (far.length) S.order(far, 'amove', rx, ry); }

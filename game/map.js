@@ -30,13 +30,20 @@
     const fields = [[base + M.cos(a) * 9, base + M.sin(a) * 9]], want = N <= 48 ? 2 : N <= 64 ? 4 : 6;
     for (let i = 0; i < 400 && fields.length <= want; i++) { const x = 3 + r() * (H - 5), y = 3 + r() * (H - 5);
       if (M.hyp(x - base, y - base) < 11 || fields.some(f => M.hyp(f[0] - x, f[1] - y) < 8)) continue; fields.push([x, y]); field(x, y, 2 + r() * 1.4, 520); }
-    const ter = new Uint8Array(N * N), bloom = new Float32Array(N * N);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x < H ? x : N - 1 - x, Y = y < H ? y : N - 1 - y; ter[y * N + x] = q[Y * H + X]; bloom[y * N + x] = bl[Y * H + X]; }
+    /* a few goldbloom fields on the mirror lines, equally far from the bases they lie between */
+    const gd = new Uint8Array(H * H), rich = (cx, cy, rad) => { trail(base, base, cx, cy); clear(cx, cy, rad + 1); for (let y = 1; y < H; y++) for (let x = 1; x < H; x++) if (M.hyp(x - cx, y - cy) <= rad) { gd[y * H + x] = 1; bl[y * H + x] = 560; } };
+    rich(H - 0.5, H - 0.5, 2.6); if (N > 48) rich(H - 0.5, 4 + Math.floor(r() * 4), 2); if (N > 64) rich(4 + Math.floor(r() * 4), H - 0.5, 2);
+    const ter = new Uint8Array(N * N), bloom = new Float32Array(N * N), gold = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x < H ? x : N - 1 - x, Y = y < H ? y : N - 1 - y; ter[y * N + x] = q[Y * H + X]; bloom[y * N + x] = bl[Y * H + X]; gold[y * N + x] = gd[Y * H + X]; }
     /* fill pockets that cannot be reached */
     const seen = new Uint8Array(N * N), st = [base * N + base]; seen[st[0]] = 1;
     while (st.length) { const i = st.pop(); for (const d of [1, -1, N, -N]) { const j = i + d; if (j >= 0 && j < N * N && !seen[j] && ter[j] < 2) { seen[j] = 1; st.push(j); } } }
-    for (let i = 0; i < N * N; i++) if (!seen[i] && ter[i] < 2) { ter[i] = 2; bloom[i] = 0; }
+    for (let i = 0; i < N * N; i++) if (!seen[i] && ter[i] < 2) { ter[i] = 2; bloom[i] = 0; gold[i] = 0; }
     const f = N - 1 - base;
-    return { N, ter, bloom, starts: [[base, f], [f, base], [base, base], [f, f]] };
+    /* hidden treasure: one chest per corner of the map (two on large maps), off the beaten track and never close to a base */
+    const chests = [], nk = N > 64 ? 2 : 1;
+    for (let q = 0; q < 4; q++) for (let k = 0; k < nk; k++) { let best = null, bs = -1; for (let i = 0; i < 60; i++) { const X = 2 + Math.floor(r() * (H - 2)), Y = 2 + Math.floor(r() * (H - 2)), d = M.hyp(X - base, Y - base), x = q & 1 ? N - 1 - X : X, y = q & 2 ? N - 1 - Y : Y, j = y * N + x;
+      if (d < H * 0.42 || ter[j] > 1 || bloom[j] > 0 || chests.some(c => M.hyp(c.x - x, c.y - y) < 7)) continue; let w = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < N && v < N && ter[v * N + u] > 1) w++; } w = Math.min(w, 9) + r() * 3; if (w > bs) { bs = w; best = { x: x + 0.5, y: y + 0.5 }; } } if (best) chests.push(best); }
+    return { N, ter, bloom, gold, chests, starts: [[base, f], [f, base], [base, base], [f, f]] };
   };
 })();

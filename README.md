@@ -13,13 +13,18 @@ an internet connection.
 | | Tidewardens | Kiln Company | Drift Guild |
 |---|---|---|---|
 | Strength | defence | tanks | aircraft |
-| Look | pale concrete, painted steel, sheet-metal roofs | black iron, brick, glowing furnaces | striped sailcloth, timber, brass |
+| Look | pale concrete, painted steel, sheet-metal roofs | black iron, brick, glowing furnaces | aluminium, dark tarmac, jet engines |
 | Trait | structures mend themselves; a third tower type (Mole) | vehicles mend themselves out of battle | builds two tiles farther out; sees farther |
 | Only here | Longeye, Cairn, Mole | Slagger, Breaker, Leviathan | Glider, Kestrel, Nimbus |
 | Weakness | plain tanks, few aircraft | slow, one light aircraft, no mender | fragile structures and vehicles |
 
 Every faction fills the same roles (`role` in `game/data.js`) with its own structures and units; the rules and the computer
 commander only know roles. `node tests/balance.js` lets computer commanders fight each other and prints win rates.
+
+## Units, goldbloom and treasure
+Every unit has a `job` (`SF.JOB` in `game/data.js`), shown as a coloured badge on its card, in the guide (Units in the menus) and above
+it on the map. The guide's verdicts are computed from the damage table `SF.MUL`, so they cannot drift from the rules. A few goldbloom fields on
+the mirror lines of the map are worth `SF.RICH` times as much salt, and hidden chests give `SF.CHEST` salt to whoever reaches them first.
 
 ## Website
 `game/` is also the website, https://saltfront.vercel.app/ (Vercel project `saltfront`, root directory `game`). Automatic
@@ -37,12 +42,13 @@ only IP addresses and unreadable data; short or obvious codes can be guessed. Ev
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
   `data.js` holds all unit and structure numbers, so it is the place to tune balance.
-- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` the other two) and the renderer that turns them into `game/sprites/`. To change the art, run
+- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild) and the renderer that turns them into `game/sprites/`. To change the art, run
   `npm install` in `art/`, then `node art/render.js [name ...]` and `node android/icon.js`. three.js is not shipped in the app.
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
 - `tests/balance.js` - win rates between factions, for tuning.
 - `tests/ui.test.js` - touch-input run of the real page (needs Playwright; `FAC=0|1|2` picks the faction).
+- `tests/guide.test.js` - unit guide, badges, goldbloom and treasure in the real page.
 - `tests/net.test.js`, `tests/online.test.js`, `tests/web.test.js` - online play and the website against a local relay; run `npm install` in `tests/` first.
 
 ## Signing
