@@ -11,7 +11,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-/** Fullscreen host for the bundled game page. The app has no INTERNET permission. */
+/** Fullscreen host for the bundled game page. The network is used only for online matches. */
 public class MainActivity extends Activity {
     private WebView web;
 

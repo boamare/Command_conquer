@@ -6,7 +6,16 @@ units, art, maps and sound. The artwork is rendered from the 3D models in `art/`
 
 ## Install
 Copy `dist/saltfront.apk` to the tablet, open it, and allow installs from that app when Android asks.
-Needs Android 7.0 or newer with an up-to-date Android System WebView. Works offline; it has no internet permission.
+Needs Android 7.0 or newer with an up-to-date Android System WebView. Solo play works offline; online matches need
+an internet connection.
+
+## Online play
+Two to four players choose Play online and enter the same code. Player 1 picks the map and starts. Everyone needs the
+same version (`SF.VERSION` in `game/data.js`, raise it together with `versionName`).
+There is no server of our own: messages go through the public MQTT relays listed at the top of `game/net.js`, which are
+free test services without any guarantee. Messages are encrypted with a key derived from the code, so the relays see
+only IP addresses and unreadable data; short or obvious codes can be guessed. Every device computes the whole match
+(lockstep), so a modified app could reveal the map to a cheater. To use your own relay, change `SF.RELAYS`.
 
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
@@ -16,6 +25,7 @@ Needs Android 7.0 or newer with an up-to-date Android System WebView. Works offl
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
 - `tests/ui.test.js` - touch-input run of the real page (needs Playwright).
+- `tests/net.test.js`, `tests/online.test.js` - online play against a local relay; run `npm install` in `tests/` first.
 
 ## Signing
 `build.sh` signs with `~/.saltfront/debug.keystore`, creating it if missing. Android only installs an update over

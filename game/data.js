@@ -1,6 +1,16 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
+SF.VERSION = '1.3'; /* online players must run the same version; keep equal to versionName in the Android manifest */
 SF.TICK = 20;
+/* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
+   and in an online match every device must compute the identical battle. */
+SF.math = (function () {
+  const PI = 3.141592653589793, TAU = 6.283185307179586;
+  const sin = x => { x -= Math.floor(x / TAU + 0.5) * TAU; if (x > PI / 2) x = PI - x; else if (x < -PI / 2) x = -PI - x; const q = x * x; return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156 * (1 - q / 210))))))); };
+  const at = z => { let b = 0; if (z > 0.41421356237309503) { b = PI / 4; z = (z - 1) / (z + 1); } const q = z * z; let s = 0; for (let k = 25; k >= 1; k -= 2) s = 1 / k - q * s; return b + z * s; };
+  return { sin, cos: x => sin(x + PI / 2), hyp: (x, y) => Math.sqrt(x * x + y * y),
+    atan: (y, x) => { const a = Math.abs(x), b = Math.abs(y); if (!a && !b) return 0; let r = b > a ? PI / 2 - at(a / b) : at(b / a); if (x < 0) r = PI - r; return y < 0 ? -r : r; } };
+})();
 SF.BUILD_RADIUS = 4;
 SF.UNIT_CAP = 70;
 
