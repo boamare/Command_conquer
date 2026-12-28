@@ -1,6 +1,7 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '1.3'; /* online players must run the same version; keep equal to versionName in the Android manifest */
+SF.VERSION = '1.3'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.SITE = 'https://saltfront.vercel.app/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
    and in an online match every device must compute the identical battle. */
