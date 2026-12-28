@@ -50,6 +50,14 @@
     else if (n('dock') && o.q.v.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('v'); if (t && o.credits >= hold + U[t].cost) S.enqueue(id, t); }
     const keen = !n('dock') || force < 6 || S.rand() < (SF.FACTIONS[o.f].foot || 1);
     if (keen && n('muster') && o.q.i.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('i'); if (t && o.credits >= hold + U[t].cost && mine.length < SF.UNIT_CAP - 12) S.enqueue(id, t); }
+    /* spare salt goes into higher levels, the special power into a fight */
+    if (!easy && sec > 420 && o.credits > hold + 2600 && !S.blds.some(b => b.o === id && b.up)) { const L = S.blds.filter(b => b.o === id && (b.lv || 0) < (hard ? 2 : 1)), rk = b => ({ press: 0, dock: 1, thorn: 2, lance: 2, mortar: 2, loft: 3, windmast: 4, muster: 4, anchor: 5 })[B[b.type].role] + (b.lv || 0) * 3; L.sort((a, b) => rk(a) - rk(b) || a.id - b.id); if (L.length) S.upgrade(L[0]); }
+    if (!S.powerCheck(id) && (!easy || sec > 600)) {
+      const P = SF.POWER[o.f], sum = (x, y, own) => { let v = 0; for (const e of S.units) if ((e.o === id) === own && M.hyp(e.x - x, e.y - y) < P.r) v += U[e.type].cost; for (const b of S.blds) if ((b.o === id) === own && M.hyp(b.cx - x, b.cy - y) < P.r) v += (B[b.type].cost || 2000) * (own ? 0.4 : 0.7); return v; };
+      let best = null, bv = P.k === 'shield' ? 1100 : 1500; const near = (x, y) => S.units.some(u => u.o === id && M.hyp(u.x - x, u.y - y) < 14) || S.blds.some(b => b.o === id && M.hyp(b.cx - x, b.cy - y) < 14), try1 = (x, y, own) => { const v = sum(x, y, own); if (v > bv) { bv = v; best = [x, y]; } };
+      if (P.k === 'shield') { for (const e of mine) if (S.tick - e.hit < 40) try1(e.x, e.y, true); for (const b of S.blds) if (b.o === id && S.tick - b.hit < 40) try1(b.cx, b.cy, true); }
+      else { for (const e of S.units) if (e.o !== id && e.ord.k !== 'move' && near(e.x, e.y)) try1(e.x, e.y, false); for (const b of S.blds) if (b.o !== id && near(b.cx, b.cy)) try1(b.cx, b.cy, false); }
+      if (best) S.unleash(id, best[0], best[1]); }
     /* army */
     for (const ch of S.chests) { if (ch.go > S.tick) continue; let b = null, bd = 9; for (const u of army) { if (u.wave) continue; const d = M.hyp(u.x - ch.x, u.y - ch.y); if (d < bd) { bd = d; b = u; } } if (b) { S.order([b], 'move', ch.x, ch.y); ch.go = S.tick + 20 * TK; } }
     const home = army.filter(u => !u.wave), idle = home.filter(u => u.ord.k === 'idle' && !u.tid);

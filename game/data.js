@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '1.5'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '1.6'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.vercel.app/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -84,6 +84,31 @@ SF.JOB = {
   haul:    { name: 'Harvester',         col: '#ff9db0' },
   base:    { name: 'Base vehicle',      col: '#ff9db0' }
 };
+/* Landscapes. Terrain numbers: 0 open, 1 rough, 2 ridge or ruin (blocked), 3 brine, ice water or lava (blocked), 4 high ground, 5 bridge. */
+SF.LANDS = [
+  { name: 'Salt Flats',   line: 'Open ground with brine pools and a few hills.', liquid: 'Brine' },
+  { name: 'Frostlands',   line: 'An icy river guards every base. Only bridges cross it.', liquid: 'Icy water' },
+  { name: 'Ember Fields', line: 'Lava, black rock and narrow passes, watched by hills.', liquid: 'Lava' },
+  { name: 'Old Harbour',  line: 'A ruined city. Fighting goes street by street.', liquid: 'Water' }
+];
+SF.solid = t => t === 2 || t === 3;
+/* ground units on high ground shoot and see farther and are harder to hit from below */
+SF.HILL = { range: 1, sight: 2, cover: 0.75 };
+
+/* One special power per faction. It charges while the role 'loft' stands. cd: seconds to charge, r: radius in tiles, warn: seconds before it strikes. */
+SF.POWER = [
+  { k: 'shield', name: 'Tide Shield', cd: 130, r: 4,   warn: 0, last: 14, cut: 0.3, info: 'For 14 seconds your units and structures in the circle take 70 % less damage.', aim: 'Tap where the shield should stand' },
+  { k: 'barrage', name: 'Barrage',    cd: 160, r: 2.8, warn: 2.5, n: 14, gap: 6, dmg: 80, splash: 1.3, info: 'Fourteen heavy shells rain down on the circle. Hits structures hardest.', aim: 'Tap the target of the barrage' },
+  { k: 'strike', name: 'Air Strike',  cd: 170, r: 1.6, warn: 2.5, n: 9, gap: 3, len: 9, dmg: 100, splash: 1.4, info: 'Jets lay a line of bombs across the target, coming from your base.', aim: 'Tap the target of the air strike' }
+];
+/* experience: kills (large targets count double) needed for each rank, and what a rank gives */
+SF.RANKS = [{ name: 'Recruit', at: 0 }, { name: 'Veteran', at: 3 }, { name: 'Elite', at: 8 }, { name: 'Legend', at: 16 }];
+SF.RANK = { dmg: 0.15, armor: 0.1 };
+/* structures can be raised to level 3; each level costs a share of the price and adds a share of the hit points */
+SF.LEVEL = { max: 2, cost: 0.6, hp: 0.3, power: 0.4, salt: 0.12, speed: 0.25, charge: 0.3, dmg: 0.25, range: 0.5 };
+SF.upCost = type => Math.round((SF.B[type].cost || 2000) * SF.LEVEL.cost / 10) * 10;
+SF.upInfo = d => d.turret ? '+25 % damage, +0.5 range' : { anchor: 'structures go up 25 % faster', windmast: '+40 % power', press: '+12 % salt', muster: 'crews train 25 % faster', dock: 'vehicles 25 % faster', loft: 'special power charges 30 % faster' }[d.role];
+
 SF.RICH = 2.5; /* goldbloom is worth this many times as much as ordinary saltbloom */
 SF.CHEST = 2000; /* salt in a treasure chest */
 
@@ -126,7 +151,7 @@ SF.U = {
                wpn: { kind: 'bullet', dmg: 14, cd: 0.75, range: 3.5, air: true }, info: 'Tough crew with a scattergun. Short reach.',
                tip: 'Your basic soldier. Sturdier than the rifle crews of other factions, but must get closer.' },
   boltman:   { job: 'flak', f: 1, pick: 1.5, name: 'Boltman',   cat: 'i', from: 'muster', hp: 75,  speed: 1.4, r: 0.21, armor: 'soft',  cost: 270,  time: 6.5, sight: 6.5,
-               wpn: { kind: 'flak', dmg: 36, cd: 1.8, range: 6.3, air: true }, info: 'Shoots down aircraft. Also hurts vehicles.',
+               wpn: { kind: 'flak', dmg: 37, cd: 1.8, range: 6.3, air: true }, info: 'Shoots down aircraft. Also hurts vehicles.',
                tip: 'The Kiln Company has few aircraft, so these crews are your main cover against them. Weak against crews.' },
   slagger:   { job: 'fire', f: 1, pick: 1, name: 'Slagger',   cat: 'i', from: 'muster', hp: 110, speed: 1.6, r: 0.22, armor: 'soft',  cost: 260,  time: 6,  sight: 6, need: ['dock'],
                wpn: { kind: 'flame', dmg: 9, cd: 0.2, range: 2.2, splash: 0 }, info: 'Flamethrower. Burns crews and structures.',
@@ -134,7 +159,7 @@ SF.U = {
   breaker:   { job: 'blast', f: 1, pick: 0.8, name: 'Breaker',   cat: 'i', from: 'muster', hp: 100, speed: 1.6, r: 0.22, armor: 'soft',  cost: 300,  time: 7,  sight: 6, need: ['dock'],
                wpn: { kind: 'charge', dmg: 70, cd: 3, range: 2.4, splash: 1.2 }, info: 'Explosives. Wrecks structures and towers.',
                tip: 'Hurls charges that also hit everything close by. Has to get near, so send it in behind tanks.' },
-  hauler:    { job: 'haul', f: 1, role: 'raker', name: 'Hauler',    cat: 'v', from: 'dock',   hp: 750, speed: 1.75, r: 0.44, armor: 'heavy', cost: 950,  time: 12, sight: 4, need: ['press'],
+  hauler:    { job: 'haul', f: 1, role: 'raker', name: 'Hauler',    cat: 'v', from: 'dock',   hp: 750, speed: 1.95, r: 0.44, armor: 'heavy', cost: 950,  time: 12, sight: 4, need: ['press'],
                cargo: 700, info: 'Harvester. Brings saltbloom to the Smelter.',
                tip: 'Slow but armoured, with a large hold. To choose a field, select it and tap the bloom. Goldbloom pays two and a half times as much.' },
   crucible:  { job: 'base', f: 1, role: 'founder', name: 'Crucible',  cat: 'v', from: 'dock',   hp: 1200, speed: 1.2, r: 0.55, armor: 'heavy', cost: 2500, time: 22, sight: 6, need: ['press'],
@@ -143,17 +168,17 @@ SF.U = {
   ram:       { job: 'scout', f: 1, pick: 1.2, name: 'Ram',       cat: 'v', from: 'dock',   hp: 255, speed: 2.8, r: 0.34, armor: 'heavy', cost: 450,  time: 7,  sight: 7, turret: true,
                wpn: { kind: 'bullet', dmg: 14, cd: 0.4, range: 4, air: true }, info: 'Armoured scout. Good against crews.',
                tip: 'Not the fastest scout but the toughest. Explores, finds treasure chests and mows down crews.' },
-  anvil:     { job: 'tank', f: 1, pick: 3, name: 'Anvil',     cat: 'v', from: 'dock',   hp: 560, speed: 1.9, r: 0.44, armor: 'heavy', cost: 900,  time: 11, sight: 6.5, turret: true,
-               wpn: { kind: 'shell', dmg: 51, cd: 1.6, range: 5, splash: 0.7 }, info: 'Heavy battle tank for the front line.',
+  anvil:     { job: 'tank', f: 1, pick: 3, name: 'Anvil',     cat: 'v', from: 'dock',   hp: 540, speed: 1.9, r: 0.44, armor: 'heavy', cost: 900,  time: 11, sight: 6.5, turret: true,
+               wpn: { kind: 'shell', dmg: 47, cd: 1.6, range: 5, splash: 0.7 }, info: 'Heavy battle tank for the front line.',
                tip: 'Beats any other tank of its price against vehicles and structures. Slow, and cannot shoot at aircraft.' },
-  leviathan: { job: 'tank', f: 1, pick: 1.6, name: 'Leviathan', cat: 'v', from: 'dock',   hp: 1250, speed: 1.3, r: 0.55, armor: 'heavy', cost: 1800, time: 20, sight: 7, need: ['loft'], turret: true,
+  leviathan: { job: 'tank', f: 1, pick: 1.6, name: 'Leviathan', cat: 'v', from: 'dock',   hp: 1250, speed: 1.3, r: 0.55, armor: 'heavy', cost: 1700, time: 20, sight: 7, need: ['loft'], turret: true,
                wpn: { kind: 'shell', dmg: 82, cd: 1.7, range: 6, splash: 0.8 }, info: 'Giant tank with twin cannons.',
                tip: 'Leads the assault and soaks up damage. Few things stop it on the ground, but it has no answer to aircraft: escort it with Boltmen.' },
   wasp:      { job: 'fighter', f: 1, pick: 0.6, name: 'Wasp',      cat: 'v', from: 'dock',   hp: 220, speed: 3.0, r: 0.36, armor: 'air',   cost: 700,  time: 10, sight: 7, need: ['loft'], fly: true,
                wpn: { kind: 'flak', dmg: 20, cd: 0.75, range: 4.6, air: true }, info: 'Interceptor. Hunts other aircraft.',
                tip: 'Your only aircraft. Quickly downs Kites, Kestrels and airships, and can hold off light vehicles.' },
   /* Drift Guild */
-  drifter:   { job: 'foot', f: 2, role: 'rifle', pick: 2, name: 'Drifter',   cat: 'i', from: 'muster', hp: 82,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 85,   time: 3.5, sight: 7,
+  drifter:   { job: 'foot', f: 2, role: 'rifle', pick: 2, name: 'Drifter',   cat: 'i', from: 'muster', hp: 87,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 85,   time: 3.5, sight: 7,
                wpn: { kind: 'bullet', dmg: 9.4, cd: 0.5, range: 4.4, air: true }, info: 'Light, quick rifle crew. Good against crews.',
                tip: 'Your basic soldier. The cheapest and fastest of all rifle crews, but goes down quickly.' },
   skyhook:   { job: 'flak', f: 2, pick: 1.4, name: 'Skyhook',   cat: 'i', from: 'muster', hp: 62,  speed: 1.8, r: 0.19, armor: 'soft',  cost: 240,  time: 5.5, sight: 7,
@@ -165,7 +190,7 @@ SF.U = {
   weaver:    { job: 'mend', f: 2, role: 'mender', pick: 0.8, name: 'Welder',    cat: 'i', from: 'muster', hp: 65,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 280,  time: 7,  sight: 7, need: ['loft'],
                heal: 13, info: 'Unarmed. Heals crews, repairs vehicles.',
                tip: 'Follows along and patches up whoever is hurt nearby, aircraft included. Keep it behind the front.' },
-  gleaner:   { job: 'haul', f: 2, role: 'raker', name: 'Gleaner',   cat: 'v', from: 'dock',   hp: 480, speed: 2.4, r: 0.4,  armor: 'light', cost: 850,  time: 10, sight: 5, need: ['press'],
+  gleaner:   { job: 'haul', f: 2, role: 'raker', name: 'Gleaner',   cat: 'v', from: 'dock',   hp: 480, speed: 2.2, r: 0.4,  armor: 'light', cost: 850,  time: 10, sight: 5, need: ['press'],
                cargo: 550, info: 'Harvester. Brings saltbloom to the Condenser.',
                tip: 'Quick, with a small hold. To choose a field, select it and tap the bloom. Goldbloom pays two and a half times as much.' },
   nomad:     { job: 'base', f: 2, role: 'founder', name: 'Nomad',     cat: 'v', from: 'dock',   hp: 700, speed: 1.8, r: 0.55, armor: 'light', cost: 2400, time: 20, sight: 7, need: ['press'],
@@ -175,7 +200,7 @@ SF.U = {
                wpn: { kind: 'bullet', dmg: 12, cd: 0.38, range: 4.5, air: true }, info: 'The fastest scout. Good against crews.',
                tip: 'Explores the map in no time, finds treasure chests and harasses crews and harvesters. Avoid battle tanks.' },
   outrider:  { job: 'hunter', f: 2, pick: 1.6, name: 'Outrider',  cat: 'v', from: 'dock',   hp: 470, speed: 2.8, r: 0.4,  armor: 'light', cost: 590,  time: 9,  sight: 7, turret: true,
-               wpn: { kind: 'pierce', dmg: 49, cd: 1.5, range: 6 }, info: 'Rail gun. Destroys vehicles.',
+               wpn: { kind: 'pierce', dmg: 51, cd: 1.5, range: 6 }, info: 'Rail gun. Destroys vehicles.',
                tip: 'Outranges most tanks. Thinly armoured, so keep your distance. Cannot shoot at aircraft.' },
   kestrel:   { job: 'fighter', f: 2, pick: 2, name: 'Kestrel',   cat: 'v', from: 'dock',   hp: 310, speed: 4.2, r: 0.38, armor: 'air',   cost: 720,  time: 9.5, sight: 9, fly: true,
                wpn: { kind: 'flak', dmg: 44, cd: 0.95, range: 4.8, air: true }, info: 'Fast fighter. Rules the sky.',

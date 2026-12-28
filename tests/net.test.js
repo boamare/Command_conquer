@@ -9,6 +9,8 @@ const play = P => {
   const S = P.S, me = S.me, o = S.owners[me], R = P.R, r = n => Math.floor(Math.random() * n), us = S.units.filter(u => u.o === me).map(u => u.id), at = () => ({ x: Math.random() * S.N, y: Math.random() * S.N });
   if (o.ready) { for (let i = 0; i < 400; i++) { const x = o.home[0] - 9 + r(20), y = o.home[1] - 9 + r(20); if (S.canPlace(me, o.ready, x, y)) { R.push({ k: 'place', t: o.ready, x, y }); break; } } } else R.push({ k: 'buy', t: S.kind(me, ['windmast', 'press', 'muster', 'dock', 'thorn', 'loft'].find(t => !S.has(me, t) && !S.refuse(me, S.kind(me, t))) || 'windmast') });
   R.push({ k: 'buy', t: Object.keys(SF.U)[r(Object.keys(SF.U).length)] }) /* two thirds of these belong to other factions and must be refused */; R.push(Object.assign({ k: r(2) ? 'move' : 'amove', u: us.filter(() => r(3) === 0) }, at()));
+  /* special powers and upgrades, now and then with nonsense in them */
+  S.owners[me].charge < 1 || R.push({ k: 'power', x: r(9) ? at().x : 'x', y: at().y }); { const B = S.blds.filter(b => b.o === me || !r(20)); if (B.length && !r(4)) R.push({ k: 'upgrade', id: B[r(B.length)].id }); }
   R.push([{ k: 'buy', t: 'constructor' }, { k: 'move', u: 'x', x: NaN, y: 1 }, { k: 'sell', id: 1 + r(20) === 3 ? 0 : -1 }, { k: '__proto__' }, { k: 'found', id: us[0], x: 3, y: 3 }][r(5)]);
 };
 const pump = (Ps, ticks) => { for (const P of Ps) { let n = 0; while (P.S && !P.S.over && n++ < 60 && P.S.tick < ticks) { if (P.S.tick % SF.Room.TICKS === 0 && !P.R.advance(P.S)) break; P.S.step(); P.S.ev.length = 0; if (P.S.tick % 100 === 0) play(P); } } };
