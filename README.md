@@ -38,7 +38,8 @@ the mirror lines of the map are worth `SF.RICH` times as much salt, and hidden c
 ## Website
 `game/` is also the website, https://saltfront.vercel.app/ (Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
-the same rooms; `#CODE` at the end of the address joins one directly.
+the same rooms; `#CODE` at the end of the address joins one directly. The title screen links to `game/saltfront.apk`, a copy that
+`android/build.sh` puts there; `sh tests/apk.test.sh` fails if it is older than the game. So: build, test, commit, then deploy.
 
 ## Online play
 Two to four players choose Play online and enter the same code. Everyone picks a faction, player 1 picks the map and starts. Everyone needs the

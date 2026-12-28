@@ -43,7 +43,9 @@
   const LANDS = [[-1, 'Any'], [0, 'Salt'], [1, 'Frost'], [2, 'Ember'], [3, 'Harbour']];
   function screenTitle() {
     const a = el('div', 'acts'); a.appendChild(btn('Start match', 'go', newGame)); const sv = store.get('save'); if (sv) a.appendChild(btn('Continue saved match', '', () => { try { begin(new SF.Sim({ save: sv })); hide(); } catch (e) { store.del('save'); title(); } })); a.appendChild(btn('Play online', '', () => online())); a.appendChild(btn('Units', '', () => guide(screenTitle))); a.appendChild(btn('How to play', '', () => help(screenTitle)));
-    show('title', [el('h1', '', 'Saltfront'), el('p', '', 'The sea is gone. What it left behind is worth fighting for. Gather saltbloom, raise a base, and break every rival yard on the flats.'),
+    const intro = el('p', '', 'The sea is gone. What it left behind is worth fighting for. Gather saltbloom, raise a base, and break every rival yard on the flats.');
+    if (web) { const l = el('a', 'apk', 'Download for Android'); l.href = 'saltfront.apk'; l.download = 'saltfront.apk'; l.title = 'Android app (APK), version ' + SF.VERSION; intro.append(' ', l); }
+    show('title', [el('h1', '', 'Saltfront'), intro,
       facRow(), seg('Rivals', 'enemies', [[1, 'One'], [2, 'Two'], [3, 'Three']]), seg('Rival faction', 'foe', [[-1, 'Random']].concat(SF.FACTIONS.map((f, i) => [i, f.name.split(' ')[0]]))), seg('Difficulty', 'diff', Object.keys(SF.DIFF).map(k => [k, SF.DIFF[k].label])), seg('Map', 'size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]), seg('Landscape', 'land', LANDS), seg('Starting salt', 'credits', [[2500, '2,500'], [4000, '4,000'], [8000, '8,000']]), a]);
   }
   /* ---------- online ---------- */
