@@ -24,8 +24,14 @@ SF.U = {
                wpn: { kind: 'pierce', dmg: 34, cd: 1.8, range: 5.4, air: true }, info: 'Strong against vehicles and kites.' },
   mender:    { name: 'Mender',    cat: 'i', from: 'muster', hp: 75,  speed: 1.7, r: 0.2,  armor: 'soft',  cost: 300,  time: 8,  sight: 6, need: ['loft'],
                heal: 14, info: 'Follows along and mends nearby crews and vehicles.' },
+  longeye:   { name: 'Longeye',   cat: 'i', from: 'muster', hp: 50,  speed: 1.5, r: 0.2,  armor: 'soft',  cost: 350,  time: 8,  sight: 9, need: ['dock'],
+               wpn: { kind: 'long', dmg: 40, cd: 2.6, range: 8, air: true }, info: 'Marksman. Drops crews from far away, useless against armour.' },
+  breaker:   { name: 'Breaker',   cat: 'i', from: 'muster', hp: 100, speed: 1.6, r: 0.22, armor: 'soft',  cost: 300,  time: 7,  sight: 6, need: ['dock'],
+               wpn: { kind: 'charge', dmg: 70, cd: 3, range: 2.4, splash: 0.9 }, info: 'Hurls blasting charges. Devastating against structures, must get close.' },
   raker:     { name: 'Raker',     cat: 'v', from: 'dock',   hp: 550, speed: 2.0, r: 0.42, armor: 'heavy', cost: 900,  time: 11, sight: 4, need: ['press'],
                cargo: 600, info: 'Gathers saltbloom and hauls it to a Press.' },
+  founder:   { name: 'Founder',   cat: 'v', from: 'dock',   hp: 900, speed: 1.4, r: 0.55, armor: 'heavy', cost: 2500, time: 22, sight: 6, need: ['press'],
+               founds: 'anchor', info: 'Drives anywhere and unfolds into a new Anchor, so you can hold several bases.' },
   skiff:     { name: 'Skiff',     cat: 'v', from: 'dock',   hp: 170, speed: 3.8, r: 0.32, armor: 'light', cost: 350,  time: 6,  sight: 8, turret: true,
                wpn: { kind: 'bullet', dmg: 11, cd: 0.35, range: 4.5, air: true }, info: 'Fast scout. Good against crews.' },
   bulwark:   { name: 'Bulwark',   cat: 'v', from: 'dock',   hp: 430, speed: 2.2, r: 0.4,  armor: 'heavy', cost: 700,  time: 10, sight: 6.5, turret: true,
@@ -44,6 +50,8 @@ SF.MUL = {
   pierce: { soft: 0.35, light: 1.1, heavy: 1.1,  struct: 0.55, air: 1.2 },
   shell:  { soft: 0.6,  light: 1,   heavy: 0.9,  struct: 1,    air: 0 },
   siege:  { soft: 1.1,  light: 0.8, heavy: 0.6,  struct: 1.4,  air: 0 },
+  long:   { soft: 2.4,  light: 0.5, heavy: 0.12, struct: 0.06, air: 0.5 },
+  charge: { soft: 0.5,  light: 0.8, heavy: 0.8,  struct: 2.2,  air: 0 },
   beam:   { soft: 0.8,  light: 1,   heavy: 1,    struct: 1,    air: 0 }
 };
 

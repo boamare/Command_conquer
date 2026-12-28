@@ -24,8 +24,8 @@ function strip(name, frames, fw, fh, ox, oy, ppu, sh, span, noMask) { /* frames:
 }
 const spin = (o, n) => Array.from({ length: n }, (_, i) => () => { o.rotation.y = -i / n * Math.PI * 2; return o; });
 const jobs = {};
-for (const t of ['picket', 'harpooner', 'mender']) jobs[t] = () => { const ps = [null, 0, 0.25, 0.5, 0.75].map(p => crew(t, p)); return [strip(t, ps.flatMap(o => spin(o, 16)), 104, 104, 50, 68, 104, true, 0.9)]; };
-const SZ = { skiff: [120, 58, 78], bulwark: [150, 70, 88], raker: [152, 70, 88], kite: [136, 68, 76], cairn: [136, 62, 86], leviathan: [204, 98, 118] };
+for (const t of ['picket', 'harpooner', 'mender', 'longeye', 'breaker']) jobs[t] = () => { const ps = [null, 0, 0.25, 0.5, 0.75].map(p => crew(t, p)); return [strip(t, ps.flatMap(o => spin(o, 16)), t === 'longeye' ? 140 : 104, t === 'longeye' ? 136 : 104, t === 'longeye' ? 68 : 50, t === 'longeye' ? 86 : 68, 104, true, 0.9)]; };
+const SZ = { founder: [196, 92, 116], skiff: [120, 58, 78], bulwark: [150, 70, 88], raker: [152, 70, 88], kite: [136, 68, 76], cairn: [136, 62, 86], leviathan: [204, 98, 118] };
 for (const t in V) jobs[t] = () => { const [h, u] = V[t](), [s, ox, oy] = SZ[t], P = 104, S = 1.3, r = [strip(t, spin(h, 32), s, s, ox, oy, P, t !== 'kite', S)]; if (u) r.push(strip(t + '_t', spin(u, 32), s, s, ox, oy, P, false, S)); return r; };
 const DIM = { anchor: [3, 3], windmast: [2, 2], press: [3, 2], muster: [2, 2], dock: [3, 3], loft: [2, 2], thorn: [1, 1], lance: [1, 1] };
 for (const t in bl) jobs[t] = () => { const [w, d] = DIM[t], P = 104, up = { anchor: 80, windmast: 150, loft: 110, lance: 70, press: 70, muster: 50, dock: 60, thorn: 24 }[t], fw = w * P + 110, fh = d * P + up + 16, ox = w * P / 2 + 8, oy = d * P / 2 + up, fr = t === 'windmast' ? Array.from({ length: 12 }, (_, i) => () => bl.windmast(i / 12)[0]) : [() => bl[t]()[0]], r = [strip(t, fr, fw, fh, ox, oy, P, true, w * 0.95 + 0.7)], u = bl[t](0)[1]; if (u) r.push(t === 'loft' ? strip('loft_t', spin(u, 32), 140, 150, 70, 175, P, false, 1.4) : strip(t + '_t', spin(u, 32), 112, 112, 56, t === 'lance' ? 120 : 76, P, false, 1.3)); return r; };

@@ -45,3 +45,4 @@ h1{font-size:clamp(44px,8vh,76px);line-height:1;font-weight:800;letter-spacing:-
 table{border-collapse:collapse;width:100%;margin:6px 0 14px}td,th{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}th{color:var(--dim);font-weight:500}
 dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px}dt{font-weight:700}dd{color:#d5cad0}
 @media(max-height:520px){#mini{width:118px;height:118px}.card{flex-basis:80px;height:74px;font-size:11px}.card canvas{width:36px;height:36px}#dock{padding:5px}#tabs{margin-bottom:5px}#tabs button{min-height:36px}#cmd button{min-height:42px;font-size:13px}#groups{bottom:156px}#groups button{min-height:42px}.chip{height:34px;padding:0 9px}#menuBtn{min-height:36px}.row{margin:5px 0}h1{font-size:38px}.sheet p{margin:6px 0 8px}.acts{margin-top:10px}}
+#placeBar.bad span{color:#ffab85}

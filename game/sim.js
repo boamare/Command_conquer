@@ -84,13 +84,29 @@
       if (isB && ow.ready === type) { ow.ready = null; ow.credits += d.cost; return true; }
       for (let i = q.length - 1; i >= 0; i--) if (q[i].t === type) { q.splice(i, 1); ow.credits += d.cost; return true; } return false;
     }
-    canPlace(o, type, x, y) {
-      const d = B[type], N = this.N; if (x < 1 || y < 1 || x + d.w > N - 1 || y + d.h > N - 1) return false;
-      for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) { const k = j * N + i; if (this.blocked[k] || this.bloomMax[k] > 0) return false; if (this.owners[o].human && !this.exp[k]) return false; }
-      for (const u of this.units) if (u.o !== o && !U[u.type].fly && u.x > x && u.x < x + d.w && u.y > y && u.y < y + d.h) return false;
-      for (const b of this.blds) if (b.o === o && !B[b.type].turret) { const e = B[b.type], gx = Math.max(b.x - x - d.w, x - b.x - e.w), gy = Math.max(b.y - y - d.h, y - b.y - e.h); if (Math.max(gx, gy) < SF.BUILD_RADIUS) return true; }
-      return false;
+    /* null when the footprint is free, otherwise the reason */
+    obstacle(o, type, x, y, skip) {
+      const d = B[type], N = this.N; if (x < 1 || y < 1 || x + d.w > N - 1 || y + d.h > N - 1) return 'edge';
+      for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) { const k = j * N + i; if (this.owners[o].human && !this.exp[k]) return 'dark'; if (this.occ[k]) return 'built'; if (this.blocked[k]) return 'ground'; if (this.bloomMax[k] > 0) return 'bloom'; }
+      for (const u of this.units) if (u.o !== o && u !== skip && !U[u.type].fly && u.x > x && u.x < x + d.w && u.y > y && u.y < y + d.h) return 'units';
+      return null;
     }
+    inReach(o, type, x, y) {
+      const d = B[type]; for (const b of this.blds) if (b.o === o && !B[b.type].turret) { const e = B[b.type], gx = Math.max(b.x - x - d.w, x - b.x - e.w), gy = Math.max(b.y - y - d.h, y - b.y - e.h); if (Math.max(gx, gy) < SF.BUILD_RADIUS) return true; } return false;
+    }
+    /* every tile that some legal placement would cover: 1 = buildable, 2 = in reach but obstructed */
+    buildZone(o, type, anywhere) {
+      const N = this.N, d = B[type], z = new Uint8Array(N * N); for (let y = 1; y <= N - d.h; y++) for (let x = 1; x <= N - d.w; x++) { if (!anywhere && !this.inReach(o, type, x, y)) continue; const ok = !this.obstacle(o, type, x, y); for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) { const k = j * N + i; if (ok) z[k] = 1; else if (!z[k] && this.exp[k]) z[k] = 2; } } return z;
+    }
+    /* Founder: drive to the spot, then unfold into an Anchor */
+    found(u, x, y) { if (this.obstacle(u.o, 'anchor', x, y)) return false; const d = B.anchor; this.setMove(u, 'found', x + d.w / 2, y + d.h / 2); u.ord.bx = x; u.ord.by = y; return true; }
+    stepFound(u, o) {
+      const L = Math.hypot(o.x - u.x, o.y - u.y), stop = () => { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; };
+      if (L < 1.2) { if (this.obstacle(u.o, 'anchor', o.bx, o.by)) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); return; } u.hp = 0; this.byId.delete(u.id); const b = this.addBld(u.o, 'anchor', o.bx, o.by); this.owners[u.o].stat.built++; this.emit('placed', { x: b.cx, y: b.cy, o: u.o }); this.emit('founded', { x: b.cx, y: b.cy, o: u.o }); return; }
+      if (this.go(u, o.x, o.y, o.gt)) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); return; }
+      if (this.tick % 20 === u.id % 20) { const m = Math.hypot(u.x - (u.lx || 0), u.y - (u.ly || 0)); u.lx = u.x; u.ly = u.y; u.stuck = m < 0.15 ? u.stuck + 1 : 0; if (u.stuck > 12) { stop(); this.emit('nofound', { o: u.o, x: u.x, y: u.y }); } }
+    }
+    canPlace(o, type, x, y) { return this.inReach(o, type, x, y) && !this.obstacle(o, type, x, y); }
     place(o, x, y) {
       const ow = this.owners[o], type = ow.ready; if (!type || !this.canPlace(o, type, x, y)) return null;
       ow.ready = null; ow.stat.built++; const b = this.addBld(o, type, x, y); this.emit('placed', { x: b.cx, y: b.cy, o });
@@ -171,19 +187,19 @@
       let best = null, bs = INF; const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y;
       for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue;
         const sc = d + (U[e.type].wpn ? 0 : 2.5) - SF.MUL[w.kind][U[e.type].armor] * 2; if (sc < bs) { bs = sc; best = e; } }
-      for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
+      for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
       return best;
     }
     fire(s, w, e) {
       const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y, p = this.pos(e), a = s.bld ? s.ang : (U[s.type].turret ? s.ta : s.ang), dmg = w.dmg * (1 + (s.rank || 0) * 0.2), m = s.bld ? 0.4 : U[s.type].r;
       const fx = x + Math.cos(a) * m, fy = y + Math.sin(a) * m; s.cd = w.cd * (0.92 + Math.random() * 0.16); s.fired = this.tick;
       this.emit('fire', { s: s.type, tf: !e.bld && !!U[e.type].fly, k: w.kind, x: fx, y: fy, tx: p[0], ty: p[1], a, o: s.o });
-      if (w.kind === 'bullet' || w.kind === 'beam') this.damage(e, dmg, w.kind, s);
-      else { const L = Math.hypot(p[0] - x, p[1] - y), v = w.kind === 'pierce' ? 9 : w.kind === 'siege' ? 6 : 13; this.shots.push({ k: w.kind, x0: fx, y0: fy, x: fx, y: fy, px: fx, py: fy, tx: p[0], ty: p[1], tid: e.id, n: Math.max(2, Math.round(L / v * TK)), i: 0, dmg, sp: w.splash || 0, src: s.id, o: s.o }); }
+      if (w.kind === 'bullet' || w.kind === 'beam' || w.kind === 'long') this.damage(e, dmg, w.kind, s);
+      else { const L = Math.hypot(p[0] - x, p[1] - y), v = w.kind === 'pierce' ? 9 : w.kind === 'siege' ? 6 : w.kind === 'charge' ? 4 : 13; this.shots.push({ k: w.kind, x0: fx, y0: fy, x: fx, y: fy, px: fx, py: fy, tx: p[0], ty: p[1], tid: e.id, n: Math.max(2, Math.round(L / v * TK)), i: 0, dmg, sp: w.splash || 0, src: s.id, o: s.o }); }
     }
     damage(e, dmg, kind, src) {
       if (e.hp <= 0) return; const arm = e.bld ? 'struct' : U[e.type].armor; e.hp -= dmg * SF.MUL[kind][arm] * (1 - 0.12 * (e.rank || 0)); e.hit = this.tick;
-      const ow = this.owners[e.o], p = this.pos(e); if (src && src.o !== e.o && (e.bld || U[e.type].cargo)) { if (!ow.alert || this.tick - ow.alert.t > 10 * TK) this.emit('alert', { o: e.o, x: p[0], y: p[1] }); const q = this.pos(src); if (!ow.alert || this.tick - ow.alert.t > TK) ow.alert = { t: this.tick, x: q[0], y: q[1] }; }
+      const ow = this.owners[e.o], p = this.pos(e); if (src && src.o !== e.o && (e.bld || U[e.type].cargo || U[e.type].founds)) { if (!ow.alert || this.tick - ow.alert.t > 10 * TK) this.emit('alert', { o: e.o, x: p[0], y: p[1] }); const q = this.pos(src); if (!ow.alert || this.tick - ow.alert.t > TK) ow.alert = { t: this.tick, x: q[0], y: q[1] }; }
       if (src && !e.bld && src.o !== e.o && src.hp > 0 && e.ord.k === 'idle' && !e.tid && U[e.type].wpn && this.canHit(U[e.type].wpn, src)) e.tid = src.id;
       if (e.hp <= 0) {
         this.emit('die', { ang: e.ang, x: p[0], y: p[1], o: e.o, bld: !!e.bld, type: e.type });
@@ -221,6 +237,7 @@
     stepUnit(u) {
       const d = U[u.type], w = d.wpn, o = u.ord; if (u.cd > 0) u.cd -= DT; if (u.rank === 2 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.012 * DT);
       if (!d.fly && this.isBlocked(u.x, u.y)) { const p = this.freeNear(u.x, u.y), L = Math.hypot(p[0] - u.x, p[1] - u.y) || 1; u.x += (p[0] - u.x) / L * 0.12; u.y += (p[1] - u.y) / L * 0.12; u.los = undefined; return; }
+      if (o.k === 'found') return this.stepFound(u, o);
       if (d.cargo && o.k === 'harvest') return this.stepRaker(u, d);
       if (d.heal) this.stepMend(u, d);
       let e = u.tid ? this.byId.get(u.tid) : null; if (!e) u.tid = 0;
@@ -288,7 +305,7 @@
     }
     visible(x, y) { return this.vis[this.tileOf(x, y)] === 1; }
     checkEnd() {
-      for (const o of this.owners) if (o.alive && !this.blds.some(b => b.o === o.id && !B[b.type].turret)) { o.alive = false; this.emit('fallen', { o: o.id }); for (const u of this.units) if (u.o === o.id) { u.hp = 0; this.byId.delete(u.id); this.emit('die', { x: u.x, y: u.y, o: u.o, type: u.type }); } for (const b of this.blds.slice()) if (b.o === o.id) { this.emit('die', { x: b.cx, y: b.cy, o: b.o, bld: true, type: b.type }); this.removeBld(b); } this.units = this.units.filter(u => u.hp > 0); }
+      for (const o of this.owners) if (o.alive && !this.blds.some(b => b.o === o.id && !B[b.type].turret) && !this.units.some(u => u.o === o.id && U[u.type].founds)) { o.alive = false; this.emit('fallen', { o: o.id }); for (const u of this.units) if (u.o === o.id) { u.hp = 0; this.byId.delete(u.id); this.emit('die', { x: u.x, y: u.y, o: u.o, type: u.type }); } for (const b of this.blds.slice()) if (b.o === o.id) { this.emit('die', { x: b.cx, y: b.cy, o: b.o, bld: true, type: b.type }); this.removeBld(b); } this.units = this.units.filter(u => u.hp > 0); }
       const al = this.owners.filter(o => o.alive); if (!this.owners[0].alive) this.over = 'defeat'; else if (al.length === 1) this.over = 'victory';
     }
   }
