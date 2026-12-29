@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { crew, V, bl, rock, bloom, gold, chest, debris } from './models.js';
 import { crew2, V2, bl2 } from './factions.js';
 import { crewD, VD, blD } from './drift.js';
+import { W } from './wild.js';
+import { SCENES, portrait } from './scenes.js';
 import { icerock, pine, lavarock, ruin, relic } from './lands.js';
 Object.assign(V, V2, VD); Object.assign(bl, bl2, blD);
 const LIFT = 0.62, SS = 2; /* LIFT: how far one unit of height shifts up the screen */
@@ -35,4 +37,9 @@ const DIM = { anchor: [3, 3], windmast: [2, 2], press: [3, 2], muster: [2, 2], d
 for (const t in bl) jobs[t] = () => { const [w, d] = DIM[t], P = 104, up = { anchor: 80, windmast: 150, loft: 110, lance: 70, press: 70, muster: 50, dock: 60, thorn: 24, mole: 24, foundry: 104, boiler: 90, smelter: 84, barrack: 50, forge: 112, watch: 100, grinder: 30, slag: 30, haven: 90, sailmill: 120, still: 60, camp: 60, slip: 70, roost: 110, barb: 24, storm: 80 }[t], fw = w * P + 110, fh = d * P + up + 16, ox = w * P / 2 + 8, oy = d * P / 2 + up, fr = t === 'windmast' || t === 'sailmill' ? Array.from({ length: 12 }, (_, i) => () => bl[t](i / 12)[0]) : [() => bl[t]()[0]], r = [strip(t, fr, fw, fh, ox, oy, P, true, w * 0.95 + 0.7)], u = bl[t](0)[1]; if (u) r.push(t === 'loft' || t === 'watch' || t === 'roost' ? strip(t + '_t', spin(u, 32), 140, 150, 70, 175, P, false, 1.4) : strip(t + '_t', spin(u, 32), t === 'lance' || t === 'thorn' ? 112 : 136, 112, t === 'lance' || t === 'thorn' ? 56 : 68, t === 'lance' ? 120 : t === 'storm' ? 134 : 82, P, false, 1.3)); return r; };
 jobs.nature = () => [strip('rock', Array.from({ length: 10 }, (_, i) => () => rock(i)), 216, 200, 98, 112, 96, true, 1.2, true), strip('bloom', Array.from({ length: 15 }, (_, i) => () => bloom(i % 5, i / 5 | 0)), 136, 132, 62, 76, 104, true, 1, true), strip('gold', Array.from({ length: 15 }, (_, i) => () => gold(i % 5, i / 5 | 0)), 136, 132, 62, 80, 104, true, 1, true), strip('chest', [() => chest()], 128, 110, 58, 66, 104, true, 1, true), strip('debris', [0, 1, 2, 3].map(i => () => debris(i)), 128, 100, 58, 58, 96, true, 1, true)];
 const many = (n, f) => Array.from({ length: n }, (_, i) => () => f(i)); jobs.lands = () => [strip('icerock', many(10, icerock), 216, 200, 98, 112, 96, true, 1.2, true), strip('pine', many(8, pine), 190, 190, 78, 132, 96, true, 1.2, true), strip('lavarock', many(10, lavarock), 216, 200, 98, 112, 96, true, 1.2, true), strip('ruin', many(12, ruin), 220, 230, 78, 160, 96, true, 1.3, true), strip('relic', many(10, relic), 144, 130, 58, 78, 96, true, 1, true)];
+for (const t in W) jobs[t] = () => [strip(t, [null, 0, 0.25, 0.5, 0.75].flatMap(p => spin(W[t](p), 16)), 152, 144, 74, 96, 104, true, 1, true)];
+/* pictures for the title page and the gallery, in true perspective; render.js stores them in game/pics */
+const people = { crew: ['picket', 'harpooner', 'mender', 'longeye'], crew2: ['breaker', 'stoker', 'boltman', 'slagger'], crewD: ['drifter', 'skyhook', 'weaver'] }, whole = n => { for (const [f, g] of [[crew, people.crew], [crew2, people.crew2], [crewD, people.crewD]]) if (g.includes(n)) return f(n, null); if (W[n]) return W[n](null); const g = new T.Group(); for (const p of V[n] ? V[n]() : bl[n](0)) if (p) g.add(p); return g; };
+for (const n in SCENES) jobs['scene:' + n] = () => SCENES[n](whole);
+for (const n of [...Object.values(people).flat(), ...Object.keys(V), ...Object.keys(bl), ...Object.keys(W)]) jobs['pic:' + n] = () => portrait(n, whole(n), !!bl[n]);
 window.jobs = Object.keys(jobs); window.run = n => jobs[n]();

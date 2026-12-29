@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '1.6'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '1.7'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.vercel.app/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -29,8 +29,8 @@ SF.FACTIONS = [
 
 SF.B = {
   /* Tidewardens */
-  anchor:   { f: 0, role: 'anchor',   name: 'Anchor',      w: 3, h: 3, hp: 2800, cost: 0,    time: 1,  power: 40,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
-  windmast: { f: 0, role: 'windmast', name: 'Windmast',    w: 2, h: 2, hp: 700,  cost: 300,  time: 7,  power: 100, sight: 4,  info: 'Supplies 100 power.' },
+  anchor:   { f: 0, role: 'anchor',   name: 'Anchor',      w: 3, h: 3, hp: 2800, cost: 0,    time: 1,  power: 30,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
+  windmast: { f: 0, role: 'windmast', name: 'Windmast',    w: 2, h: 2, hp: 700,  cost: 300,  time: 7,  power: 76,  sight: 4,  info: 'Supplies 76 power.' },
   press:    { f: 0, role: 'press',    name: 'Salt Press',  w: 3, h: 2, hp: 1150, cost: 1400, time: 13, power: -30, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Raker.' },
   muster:   { f: 0, role: 'muster',   name: 'Muster Hall', w: 2, h: 2, hp: 950,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   dock:     { f: 0, role: 'dock',     name: 'Dry Dock',    w: 3, h: 3, hp: 1400, cost: 1400, time: 15, power: -30, sight: 5,  need: ['press'], info: 'Builds vehicles and kites.' },
@@ -42,8 +42,8 @@ SF.B = {
   lance:    { f: 0, role: 'lance',    name: 'Lance',       w: 1, h: 1, hp: 740,  cost: 1050, time: 12, power: -40, sight: 8,  need: ['loft'], turret: true, grid: true,
               wpn: { kind: 'beam', dmg: 145, cd: 2.8, range: 7.5, air: false }, info: 'Heavy beam tower. Shuts down when power is short.' },
   /* Kiln Company */
-  foundry:  { f: 1, role: 'anchor',   name: 'Foundry',     w: 3, h: 3, hp: 2500, cost: 0,    time: 1,  power: 40,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
-  boiler:   { f: 1, role: 'windmast', name: 'Boiler',      w: 2, h: 2, hp: 650,  cost: 390,  time: 9,  power: 135, sight: 4,  info: 'Supplies 135 power.' },
+  foundry:  { f: 1, role: 'anchor',   name: 'Foundry',     w: 3, h: 3, hp: 2500, cost: 0,    time: 1,  power: 30,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
+  boiler:   { f: 1, role: 'windmast', name: 'Boiler',      w: 2, h: 2, hp: 650,  cost: 390,  time: 9,  power: 118, sight: 4,  info: 'Supplies 118 power.' },
   smelter:  { f: 1, role: 'press',    name: 'Smelter',     w: 3, h: 2, hp: 1050, cost: 1400, time: 13, power: -35, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Hauler.' },
   barrack:  { f: 1, role: 'muster',   name: 'Barrack',     w: 2, h: 2, hp: 900,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   forge:    { f: 1, role: 'dock',     name: 'Forge',       w: 3, h: 3, hp: 1350, cost: 1400, time: 15, power: -40, sight: 5,  need: ['press'], info: 'Builds tanks and the Wasp.' },
@@ -53,8 +53,8 @@ SF.B = {
   slag:     { f: 1, role: 'lance',    name: 'Slag Gun',    w: 1, h: 1, hp: 850,  cost: 1100, time: 13, power: -30, sight: 8,  need: ['loft'], turret: true,
               wpn: { kind: 'shell', dmg: 100, cd: 2.2, range: 6.5, splash: 0.9 }, info: 'Armoured cannon. Needs no steady power, cannot hit aircraft.' },
   /* Drift Guild */
-  haven:    { f: 2, role: 'anchor',   name: 'Aerodrome',       w: 3, h: 3, hp: 2400, cost: 0,    time: 1,  power: 40,  sight: 9,  info: 'Your headquarters. Without it you cannot raise new structures.' },
-  sailmill: { f: 2, role: 'windmast', name: 'Turbine',   w: 2, h: 2, hp: 550,  cost: 230,  time: 5,  power: 80,  sight: 5,  info: 'Supplies 80 power.' },
+  haven:    { f: 2, role: 'anchor',   name: 'Aerodrome',       w: 3, h: 3, hp: 2400, cost: 0,    time: 1,  power: 30,  sight: 9,  info: 'Your headquarters. Without it you cannot raise new structures.' },
+  sailmill: { f: 2, role: 'windmast', name: 'Turbine',   w: 2, h: 2, hp: 550,  cost: 230,  time: 5,  power: 64,  sight: 5,  info: 'Supplies 64 power.' },
   still:    { f: 2, role: 'press',    name: 'Condenser',  w: 3, h: 2, hp: 950,  cost: 1350, time: 12, power: -25, sight: 6,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Gleaner.' },
   camp:     { f: 2, role: 'muster',   name: 'Ready Room', w: 2, h: 2, hp: 800, cost: 350,  time: 7,  power: -15, sight: 6,  need: ['windmast'], info: 'Trains crews on foot and flying crews.' },
   slip:     { f: 2, role: 'dock',     name: 'Hangar',     w: 3, h: 3, hp: 1200, cost: 1350, time: 14, power: -30, sight: 6,  need: ['press'], info: 'Builds wheeled vehicles, fighters and airships.' },
@@ -209,6 +209,18 @@ SF.U = {
                wpn: { kind: 'bomb', dmg: 105, cd: 1.9, range: 1.3, splash: 1.2 }, info: 'Bomber. Flattens structures and crowds.',
                tip: 'Flies right over the target and drops heavy bombs. Send Kestrels ahead, because it cannot defend itself against fighters.' }
 };
+/* Wildlife: nobody's units, kept apart from everyone's armies (f: -1, owner -1). Animals graze in herds and run from noise.
+   Trappers stalk the animals and leave everyone alone until somebody shoots at them. land: where the animal lives. */
+SF.WILD = {
+  antelope: { land: 0, name: 'Salt Antelope', hp: 60, speed: 0.8, run: 4.2, r: 0.26, sight: 5, info: 'Licks the crust for minerals and bolts at the first engine noise.' },
+  muskox:   { land: 1, name: 'Musk Ox', hp: 160, speed: 0.6, run: 3.6, r: 0.32, sight: 5, info: 'Wears a coat that shrugs off blizzards. Moves away when you come close, but takes its time to panic.' },
+  lizard:   { land: 2, name: 'Cinder Monitor', hp: 90, speed: 0.7, run: 4.6, r: 0.28, sight: 4, info: 'Basks beside lava and eats what the heat brings down.' },
+  boar:     { land: 3, name: 'Harbour Boar', hp: 110, speed: 0.8, run: 4, r: 0.27, sight: 4, info: 'Roots through the ruins in small, bad-tempered families.' },
+  trapper:  { name: 'Trapper', hp: 260, speed: 1.1, run: 1.6, r: 0.21, sight: 9, bounty: 300,
+              wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' }
+};
+for (const k in SF.WILD) SF.U[k] = Object.assign({ f: -1, wild: true, cat: 'i', armor: 'soft', cost: 0 }, SF.WILD[k]);
+SF.HERDS = { 48: 2, 64: 3, 80: 4 };
 /* the concrete type that fills a role for a faction */
 SF.kind = (f, role) => SF.KIND[f][role];
 SF.KIND = SF.FACTIONS.map((_, f) => { const m = {}; for (const T of [SF.B, SF.U]) for (const k in T) if (T[k].f === f && T[k].role) m[T[k].role] = k; return m; });

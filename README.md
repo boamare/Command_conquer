@@ -35,10 +35,14 @@ the mirror lines of the map are worth `SF.RICH` times as much salt, and hidden c
 - `game/report.js` draws the report after a match from samples the simulation takes every ten seconds.
 - The announcer in `game/voice.js` is synthetic speech made with SVOX Pico (Apache 2.0) by `android/voice.sh`; the music is played live by `game/audio.js`.
 
+## Wildlife and power
+`SF.WILD` holds one animal per landscape and the trapper, a neutral hunter who only shoots back. They live in `S.wild`, apart from everyone's units,
+belong to owner -1 and never affect victory or statistics. Power plants supply little more than one opening needs, so power is a real constraint.
+
 ## Website
 `game/` is also the website, https://saltfront.vercel.app/ (Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
-the same rooms; `#CODE` at the end of the address joins one directly. The title screen links to `game/saltfront.apk`, a copy that
+the same rooms; `#CODE` at the end of the address joins one directly. The title page (`game/home.js`: story, factions, gallery with figures from `data.js`) links to `game/saltfront.apk`, a copy that
 `android/build.sh` puts there; `sh tests/apk.test.sh` fails if it is older than the game. So: build, test, commit, then deploy.
 
 ## Online play
@@ -52,15 +56,19 @@ only IP addresses and unreadable data; short or obvious codes can be guessed. Ev
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
   `data.js` holds all unit and structure numbers, so it is the place to tune balance.
-- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes) and the renderer that turns them into `game/sprites/`. To change the art, run
+- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes, `wild.js` animals and trapper, `scenes.js` title pictures and gallery portraits in `game/pics/`) and the renderer that turns them into `game/sprites/`. To change the art, run
   `npm install` in `art/`, then `node art/render.js [name ...]` and `node android/icon.js`. three.js is not shipped in the app.
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
 - `tests/balance.js` - win rates between factions, for tuning.
 - `tests/ui.test.js` - touch-input run of the real page (needs Playwright; `FAC=0|1|2` picks the faction).
 - `tests/guide.test.js` - unit guide, badges, goldbloom and treasure in the real page.
+- `tests/home.test.js` - title page, gallery, touch scrolling, full screen and wildlife in the real page.
 - `tests/more.test.js` - landscapes, special powers, upgrades, announcer and report in the real page.
 - `tests/net.test.js`, `tests/online.test.js`, `tests/web.test.js` - online play and the website against a local relay; run `npm install` in `tests/` first.
+
+## Licences
+The headline font `game/fonts/stencil.woff2` is Big Shoulders Stencil, SIL Open Font License (`game/fonts/LICENSE.txt`).
 
 ## Signing
 `build.sh` signs with `~/.saltfront/debug.keystore`, creating it if missing. Android only installs an update over

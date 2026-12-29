@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
 (async () => {
   const out = process.argv[2], A = await relay.start(18841), br = await chromium.launch(), errs = [], P = [];
   for (const [w, h] of [[1280, 800], [800, 380]]) { const cx = await br.newContext({ viewport: { width: w, height: h }, hasTouch: true }), p = await cx.newPage(); p.on('pageerror', e => errs.push(e.stack)); await p.goto('file://' + (process.env.GAME_DIR || path.join(__dirname, '../game')) + '/index.html'); await p.waitForFunction(() => SF.dbg.S); assert(await p.evaluate(() => isSecureContext && !!crypto.subtle), 'encryption available'); await p.evaluate(() => { SF.RELAYS = ['ws://127.0.0.1:18841']; }); P.push(p); }
-  const [a, b] = P, tap = (p, n) => p.getByRole('button', { name: n, exact: true }).tap(), shot = (p, n) => p.screenshot({ path: path.join(out, 'net-' + n + '.png') }), S = (p, f) => p.evaluate(f);
+  const [a, b] = P, tap = (p, n) => p.getByRole('button', { name: n, exact: true }).first().tap(), shot = (p, n) => p.screenshot({ path: path.join(out, 'net-' + n + '.png') }), S = (p, f) => p.evaluate(f);
   const enter = async (p, c) => { await tap(p, 'Play online'); await p.locator('input').fill(c); await tap(p, 'Join'); };
   await tap(a, 'Play online'); await tap(a, 'New code'); assert.match(await a.locator('input').inputValue(), /^[A-Z2-9]{6}$/); await shot(a, 'code'); await tap(a, 'Back');
   await enter(a, 'ab'); assert(await a.getByText('Use at least four').isVisible()); await a.locator('input').fill('Sea-dog 7'); await tap(a, 'Join'); await a.getByText('Waiting for others').waitFor(); await enter(b, 'seadog7'); await a.getByText('Everyone here?').waitFor(); await b.getByText('Waiting for player 1').waitFor();

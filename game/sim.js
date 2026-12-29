@@ -26,6 +26,7 @@
         for (let k = 0; k < 3; k++) this.addUnit(i, SF.kind(f, 'rifle'), x + 0.5 + sx * (2.6 + k * 0.5), y + 0.5 + sy * (3 - k * 0.5));
         this.addUnit(i, SF.FACTIONS[f].scout, x + 0.5 + sx * 3.4, y + 0.5 + sy * 3.4);
       }
+      this.wild = []; this.wildN = 0; this.hunters = 0; this.settle();
       this.vision();
     }
     init() {
@@ -37,13 +38,13 @@
     /* explored tiles of one player; every device tracks all human players because building rules depend on it */
     explored(o) { return this.exps[o] || (this.exps[o] = new Uint8Array(this.N * this.N)); }
     save() {
-      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist']) o[k] = this[k];
+      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters']) o[k] = this[k];
       o.ter = Array.from(this.ter); o.bloom = Array.from(this.bloom, v => Math.round(v)); o.bloomMax = Array.from(this.bloomMax); o.gold = Array.from(this.gold); o.exp = Array.from(this.exp); o.v = 1;
       return JSON.stringify(o);
     }
     load(s) {
-      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; } /* saves from older versions */
-      this.init(); this.exp.set(o.exp); for (const u of this.units) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
+      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; } /* saves from older versions */
+      this.init(); this.exp.set(o.exp); for (const u of this.units.concat(this.wild)) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
     }
     /* seeded, part of the match state */
     rand() { this.rs = (this.rs + 0x6D2B79F5) | 0; let t = Math.imul(this.rs ^ (this.rs >>> 15), 1 | this.rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -172,7 +173,7 @@
       }
     }
     /* fingerprint of the match state, compared between devices */
-    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); } return h >>> 0; }
+    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); } return h >>> 0; }
 
     /* ---------- path fields ---------- */
     field(gt) {
@@ -251,6 +252,7 @@
       let best = null, bs = INF; const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y;
       for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue;
         const sc = d + (U[e.type].wpn ? 0 : 2.5) - SF.MUL[w.kind][U[e.type].armor] * 3; if (sc < bs) { bs = sc; best = e; } }
+      for (const e of this.wild) if (e.mad > this.tick && e.foe === s.o && this.canHit(w, e)) { const d = this.dist(s, e); if (d <= range && !(w.min && d < w.min) && d < bs) { bs = d; best = e; } }
       for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' || w.kind === 'bomb' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
       return best;
     }
@@ -263,16 +265,66 @@
     }
     damage(e, dmg, kind, src) {
       if (e.hp <= 0) return; const arm = e.bld ? 'struct' : U[e.type].armor; const by = src && src.o !== e.o ? src : null; dmg *= SF.MUL[kind][arm] * (1 - SF.RANK.armor * (e.rank || 0)); if (this.powers.length && this.shielded(e)) dmg *= SF.POWER[0].cut; if (by && by.type && !by.bld && !U[by.type].fly && !e.bld && this.high(e) && !this.high(by)) dmg *= SF.HILL.cover;
-      const from = by && by.type ? this.book(by.o, by.type) : null; if (from) from.d += Math.min(dmg, e.hp) / e.max * ((e.bld ? B[e.type] : U[e.type]).cost || 2000); e.hp -= dmg; e.hit = this.tick;
+      const from = by && by.type && by.o >= 0 && e.o >= 0 ? this.book(by.o, by.type) : null; if (from) from.d += Math.min(dmg, e.hp) / e.max * ((e.bld ? B[e.type] : U[e.type]).cost || 2000); e.hp -= dmg; e.hit = this.tick; if (e.o < 0) { this.disturb(e, src); return; }
       const ow = this.owners[e.o], p = this.pos(e); if (src && src.o !== e.o && (e.bld || U[e.type].cargo || U[e.type].founds)) { if (!ow.alert || this.tick - ow.alert.t > 10 * TK) this.emit('alert', { o: e.o, x: p[0], y: p[1], haul: !e.bld && !!U[e.type].cargo }); const q = this.pos(src); if (!ow.alert || this.tick - ow.alert.t > TK) ow.alert = { t: this.tick, x: q[0], y: q[1] }; }
       if (src && !e.bld && src.o !== e.o && src.hp > 0 && e.ord.k === 'idle' && !e.tid && U[e.type].wpn && this.canHit(U[e.type].wpn, src)) e.tid = src.id;
       if (e.hp <= 0) {
         this.emit('die', { ang: e.ang, x: p[0], y: p[1], o: e.o, bld: !!e.bld, type: e.type });
-        ow.stat.lost++; this.book(e.o, e.type).l++; if (from) from.k++; if (src && src.o !== e.o) { const st = this.owners[src.o].stat; if (e.bld) st.razed++; else st.kills++; if (!src.bld) { src.kills += e.bld ? 2 : (U[e.type].cost > 600 ? 2 : 1); let r = 0; while (SF.RANKS[r + 1] && src.kills >= SF.RANKS[r + 1].at) r++; if (r > src.rank) { src.rank = r; this.emit('rank', { x: src.x, y: src.y, o: src.o, type: src.type, r }); } } }
+        ow.stat.lost++; this.book(e.o, e.type).l++; if (from) from.k++; if (src && src.o >= 0 && src.o !== e.o) { const st = this.owners[src.o].stat; if (e.bld) st.razed++; else st.kills++; if (!src.bld) { src.kills += e.bld ? 2 : (U[e.type].cost > 600 ? 2 : 1); let r = 0; while (SF.RANKS[r + 1] && src.kills >= SF.RANKS[r + 1].at) r++; if (r > src.rank) { src.rank = r; this.emit('rank', { x: src.x, y: src.y, o: src.o, type: src.type, r }); } } }
         if (e.bld) this.removeBld(e); else this.byId.delete(e.id);
       }
     }
     removeBld(b) { b.hp = 0; this.byId.delete(b.id); this.stamp(b, 0); this.blds = this.blds.filter(x => x !== b); }
+
+    /* ---------- wildlife ---------- */
+    /* a tile far from every base, or null; edge: where newcomers enter the map */
+    range(edge) {
+      const N = this.N; for (let i = 0; i < 40; i++) { let x = 2 + Math.floor(this.rand() * (N - 4)) + 0.5, y = 2 + Math.floor(this.rand() * (N - 4)) + 0.5; if (edge) { if (this.rand() < 0.5) x = x < N / 2 ? 1.5 : N - 1.5; else y = y < N / 2 ? 1.5 : N - 1.5; }
+        if (this.calm(x, y, edge ? 9 : 7) && this.owners.every(o => M.hyp(o.home[0] - x, o.home[1] - y) > 11) && !(edge && this.units.some(u => M.hyp(u.x - x, u.y - y) < 10))) return [x, y]; } return null;
+    }
+    calm(x, y, r) { const t = this.ter[this.tileOf(x, y)]; return !this.isBlocked(x, y) && t !== 5 && !this.blds.some(b => M.hyp(b.cx - x, b.cy - y) < r); }
+    addWild(type, x, y, herd) { const d = U[type], p = this.freeNear(x, y), a = this.rand() * 6.2831, u = { id: this.nextId++, type, o: -1, x: p[0], y: p[1], px: p[0], py: p[1], ang: a, ta: a, hp: d.hp, max: d.hp, cd: 0, ord: { k: 'idle' }, herd, to: null, run: 0, next: this.tick + Math.floor(this.rand() * 160), mad: 0, foe: -1, prey: 0, hit: -99, mv: 0 }; this.wild.push(u); this.byId.set(u.id, u); return u; }
+    settle() {
+      const kind = Object.keys(SF.WILD).find(k => SF.WILD[k].land === this.land); for (let h = 0; h < (SF.HERDS[this.N] || 2); h++) { const p = this.range(); if (!p) continue; const n = 2 + Math.floor(this.rand() * 3); for (let i = 0; i < n; i++) { this.addWild(kind, p[0] + (this.rand() - 0.5) * 3, p[1] + (this.rand() - 0.5) * 3, h); this.wildN++; } }
+      this.hunters = 1 + Math.floor(this.rand() * 2); for (let i = 0; i < this.hunters; i++) { const p = this.range(); if (p) this.addWild('trapper', p[0], p[1], -1 - i); }
+    }
+    /* somebody hurt an animal or a trapper */
+    disturb(e, src) {
+      const at = src ? this.pos(src) : [e.x, e.y];
+      if (e.hp <= 0) { this.emit('die', { ang: e.ang, x: e.x, y: e.y, o: -1, type: e.type }); this.byId.delete(e.id); const b = U[e.type].bounty, ow = src && this.owners[src.o]; if (b && ow && ow.alive) { ow.credits += b; this.emit('bounty', { o: src.o, x: e.x, y: e.y, n: b }); } }
+      else if (U[e.type].wpn && src && src.o >= 0) { e.mad = this.tick + 12 * TK; e.foe = src.o; if (src.id) e.prey = src.id; }
+      if (!U[e.type].wpn) for (const v of this.wild) if (v.hp > 0 && v.herd === e.herd) this.bolt(v, at[0], at[1]);
+    }
+    /* run away from a point, in the first direction that is open */
+    bolt(u, x, y) { const a = M.hyp(u.x - x, u.y - y) < 0.05 ? u.ang : M.atan(u.y - y, u.x - x); for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) for (const L of [6, 3]) { const X = u.x + M.cos(a + t) * L, Y = u.y + M.sin(a + t) * L; if (X > 1 && Y > 1 && X < this.N - 1 && Y < this.N - 1 && this.clear(u.x, u.y, X, Y, 0.25)) { u.to = [X, Y]; u.run = 1; return; } } }
+    /* straight ahead, without path finding; false when something is in the way */
+    walk(u, x, y, v) {
+      const dx = x - u.x, dy = y - u.y, L = M.hyp(dx, dy); if (L < 0.15) return false; const a = angDiff(u.ang, M.atan(dy, dx)); u.ang += Math.max(-0.35, Math.min(0.35, a)); u.ta = u.ang; const s = Math.min(L, v * DT) * Math.max(0, M.cos(a)), ox = u.x, oy = u.y;
+      this.nudge(u, dx / L * s, dy / L * s, false); u.mv = 1; return s < 0.001 || M.hyp(u.x - ox, u.y - oy) > s * 0.3;
+    }
+    stepWild() {
+      const T = this.tick; let dead = false; for (const u of this.wild) {
+        if (u.hp <= 0) { dead = true; continue; } const d = U[u.type], w = d.wpn; u.px = u.x; u.py = u.y; u.mv = 0; if (u.cd > 0) u.cd -= DT; if (u.hp < u.max && T - u.hit > 15 * TK) u.hp = Math.min(u.max, u.hp + u.max * 0.02 * DT);
+        if (this.isBlocked(u.x, u.y)) { const p = this.freeNear(u.x, u.y); u.x += (p[0] - u.x) * 0.2; u.y += (p[1] - u.y) * 0.2; u.to = null; continue; }
+        if (w && this.hunt(u, d, w)) continue;
+        if (!w && (T + u.id) % 8 === 0) for (const v of this.units) if (Math.abs(v.x - u.x) < 2.6 && Math.abs(v.y - u.y) < 2.6) { this.bolt(u, v.x, v.y); break; }
+        if (u.to) { if (!this.walk(u, u.to[0], u.to[1], u.run ? d.run : d.speed)) { u.to = null; u.run = 0; u.next = T + 40 + Math.floor(this.rand() * 200); } continue; }
+        if (T < u.next) continue; u.next = T + 60 + Math.floor(this.rand() * 200); /* stroll: the first of the herd leads, the others stay near it */
+        const lead = this.wild.find(v => v.hp > 0 && v.herd === u.herd) || u, r = lead === u ? 6 : 2.5; for (let i = 0; i < 5; i++) { const x = lead.x + (this.rand() - 0.5) * 2 * r, y = lead.y + (this.rand() - 0.5) * 2 * r; if (x > 1 && y > 1 && x < this.N - 1 && y < this.N - 1 && this.calm(x, y, 7) && this.clear(u.x, u.y, x, y, 0.25)) { u.to = [x, y]; break; } }
+      }
+      if (dead) this.wild = this.wild.filter(u => u.hp > 0);
+      if (T % (45 * TK) === 0) { const n = this.wild.filter(u => !U[u.type].wpn).length, h = this.wild.length - n; if (n < this.wildN) { const p = this.range(true); if (p) { const k = Object.keys(SF.WILD).find(q => SF.WILD[q].land === this.land), mate = this.wild.find(u => u.type === k); this.addWild(k, p[0], p[1], mate ? mate.herd : 0); } } if (h < this.hunters && this.rand() < 0.2) { const p = this.range(true); if (p) this.addWild('trapper', p[0], p[1], -1 - this.nextId); } }
+    }
+    /* a trapper with something to do: fire back, or stalk an animal now and then */
+    hunt(u, d, w) {
+      const T = this.tick; let e = null; if (u.mad > T) { e = this.byId.get(u.prey); if (!e || e.o !== u.foe || e.bld && this.dist(u, e) > w.range || !this.canHit(w, e) || this.dist(u, e) > 12) { e = null; if ((T + u.id) % 5 === 0) { let bd = d.sight; for (const v of this.units) if (v.o === u.foe) { const D = this.dist(u, v); if (D < bd) { bd = D; e = v; } } u.prey = e ? e.id : 0; } } }
+      else { if (u.foe >= 0) { u.foe = -1; u.prey = 0; u.stalk = T + 30 * TK; } if (!u.stalk) u.stalk = T + (20 + Math.floor(this.rand() * 40)) * TK;
+        if (T > u.stalk + 15 * TK) { u.stalk = T + (40 + Math.floor(this.rand() * 40)) * TK; u.prey = 0; }
+        if (T >= u.stalk) { e = this.byId.get(u.prey); if (!e && (T + u.id) % 10 === 0) { let bd = 13; for (const v of this.wild) if (v.hp > 0 && !U[v.type].wpn) { const D = this.dist(u, v); if (D < bd) { bd = D; e = v; } } if (e) u.prey = e.id; else u.stalk = 0; } } }
+      if (!e) return false; u.to = null; const p = this.pos(e), D = this.dist(u, e);
+      if (D > w.range * 0.95) { this.walk(u, p[0], p[1], u.mad > T ? d.run : d.speed); return true; }
+      const a = angDiff(u.ang, M.atan(p[1] - u.y, p[0] - u.x)); u.ang += Math.max(-0.3, Math.min(0.3, a)); u.ta = u.ang; if (Math.abs(a) < 0.3 && u.cd <= 0) this.fire(u, w, e); return true;
+    }
 
     /* ---------- step ---------- */
     step() {
@@ -282,6 +334,7 @@
       for (const b of this.blds.slice()) this.stepBld(b);
       for (const u of this.units) { u.px = u.x; u.py = u.y; u.mv = 0; }
       for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
+      this.stepWild();
       if (this.powers.length) this.stepPowers(); this.stepShots(); this.units = this.units.filter(u => u.hp > 0); this.separate();
       if (T % 5 === 0) { this.vision(); this.treasure(); } if (T % (10 * TK) === 1) this.record();
       if (T % 40 === 0) { for (let i = 0; i < this.bloom.length; i++) if (this.bloomMax[i] > 0 && this.bloom[i] < this.bloomMax[i]) this.bloom[i] = Math.min(this.bloomMax[i], this.bloom[i] + 1.6); this.checkEnd(); }
@@ -362,7 +415,7 @@
       const out = []; for (const s of this.shots) { s.px = s.x; s.py = s.y; s.i++; const e = this.byId.get(s.tid); if ((s.k === 'pierce' || s.k === 'flak') && e) { const p = this.pos(e); s.tx = p[0]; s.ty = p[1]; } const t = s.i / s.n; s.x = s.x0 + (s.tx - s.x0) * t; s.y = s.y0 + (s.ty - s.y0) * t; if (s.i < s.n) { out.push(s); continue; }
         const src = s.pw ? { type: 'power', o: s.o, bld: true, cx: s.x0, cy: s.y0, hp: 0 } : this.byId.get(s.src) || { type: s.st, o: s.o, bld: true, cx: s.x0, cy: s.y0, hp: 0 }; this.emit('hit', { k: s.k, x: s.tx, y: s.ty });
         if (!s.sp) { if (e) this.damage(e, s.dmg, s.k, src); continue; }
-        const at = { x: s.tx, y: s.ty }; for (const v of this.units.slice()) if (v.o !== s.o && !U[v.type].fly) { const D = this.dist(at, v); if (D < s.sp) this.damage(v, s.dmg * (1 - 0.6 * D / s.sp), s.k, src); }
+        const at = { x: s.tx, y: s.ty }; for (const v of this.units.concat(this.wild)) if (v.o !== s.o && !U[v.type].fly) { const D = this.dist(at, v); if (D < s.sp) this.damage(v, s.dmg * (1 - 0.6 * D / s.sp), s.k, src); }
         for (const v of this.blds.slice()) if (v.o !== s.o && this.dist(at, v) < 0.15) this.damage(v, s.dmg, s.k, src); }
       this.shots = out;
     }
