@@ -40,7 +40,7 @@ the mirror lines of the map are worth `SF.RICH` times as much salt, and hidden c
 belong to owner -1 and never affect victory or statistics. Power plants supply little more than one opening needs, so power is a real constraint.
 
 ## Website
-`game/` is also the website, https://saltfront.vercel.app/ (Vercel project `saltfront`, root directory `game`). Automatic
+`game/` is also the website, https://saltfront.world/ (also https://saltfront.vercel.app/; Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
 the same rooms; `#CODE` at the end of the address joins one directly. The title page (`game/home.js`: story, factions, gallery with figures from `data.js`) links to `game/saltfront.apk`, a copy that
 `android/build.sh` puts there; `sh tests/apk.test.sh` fails if it is older than the game. So: build, test, commit, then deploy.
@@ -50,7 +50,10 @@ Two to four players choose Play online and enter the same code. Everyone picks a
 same version (`SF.VERSION` in `game/data.js`).
 There is no server of our own: messages go through the public MQTT relays listed at the top of `game/net.js`, which are
 free test services without any guarantee. Messages are encrypted with a key derived from the code, so the relays see
-only IP addresses and unreadable data; short or obvious codes can be guessed. Every device computes the whole match
+only IP addresses and unreadable data. Where the networks allow it, players also link up directly (WebRTC); every message takes
+all ways at once and the first copy counts. For that, players' devices learn each other's IP address, and the STUN servers in `SF.STUN` see it too.
+Each device measures how early turns arrive: orders get more lead on a poor connection and less on a good one, and devices ease into step
+instead of stopping. The match menu shows the kind of connection and its delay. Short or obvious codes can be guessed. Every device computes the whole match
 (lockstep), so a modified app could reveal the map to a cheater. To use your own relay, change `SF.RELAYS`.
 
 ## Layout

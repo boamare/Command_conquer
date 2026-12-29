@@ -56,7 +56,7 @@
   /* ---------- online ---------- */
   function online(err) {
     leaveRoom(); const f = document.createElement('input'), a = el('div', 'acts'); f.maxLength = 24; f.placeholder = 'Shared code'; f.autocomplete = 'off'; f.setAttribute('aria-label', 'Shared code'); f.value = store.get('code', '') || ''; f.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') join(f.value); };
-    a.append(btn('Join', 'go', () => join(f.value)), btn('New code', '', () => { f.value = SF.newCode(); }), btn('Back', '', screenTitle)); const k = [el('h2', '', 'Play online'), el('p', '', 'Everyone who enters the same code plays together, two to four players. Make up a code or tap New code, then tell it to your friends.')]; if (err) k.push(el('p', 'err', err)); k.push(f, a); show('title', k);
+    a.append(btn('Join', 'go', () => join(f.value)), btn('New code', '', () => { f.value = SF.newCode(); }), btn('Back', '', screenTitle)); const k = [el('h2', '', 'Play online'), el('p', '', 'Everyone who enters the same code plays together, two to four players. Make up a code or tap New code, then tell it to your friends. Players\u2019 devices connect directly where they can, so they learn each other\u2019s internet address.')]; if (err) k.push(el('p', 'err', err)); k.push(f, a); show('title', k);
   }
   function join(raw) {
     const code = SF.cleanCode(raw); if (code.length < 4) { online('Use at least four letters or digits. A longer code makes it less likely that strangers pick the same one.'); return; } store.set('code', code); leaveRoom(); let key = '', heads = 0;
@@ -74,9 +74,9 @@
     draw();
   }
   /* an online match cannot be paused, so its menu only covers the screen */
-  function netMenu() { const a = el('div', 'acts'); a.append(btn('Back to match', 'go', hide), btn('Units', '', () => guide(netMenu)), btn('How to play', '', () => help(netMenu))); if (canFull) a.appendChild(fullBtn()); let sure = false; a.appendChild(btn('Give up and leave', '', b => { if (!sure) { sure = true; b.textContent = 'Tap again to leave'; return; } title(); })); show('', [el('h2', '', 'Match menu'), el('p', '', 'The battle goes on while this is open.'), seg('Sound', 'sound', [[true, 'On'], [false, 'Off']]), seg('Music', 'music', [[true, 'On'], [false, 'Off']]), seg('Announcer', 'voice', [[true, 'On'], [false, 'Off']]), seg('Hints', 'hints', [[true, 'On'], [false, 'Off']]), seg('Unit badges', 'badges', [[true, 'On'], [false, 'Off']]), a]); }
+  function netMenu() { const a = el('div', 'acts'); a.append(btn('Back to match', 'go', hide), btn('Units', '', () => guide(netMenu)), btn('How to play', '', () => help(netMenu))); if (canFull) a.appendChild(fullBtn()); let sure = false; a.appendChild(btn('Give up and leave', '', b => { if (!sure) { sure = true; b.textContent = 'Tap again to leave'; return; } title(); })); show('', [el('h2', '', 'Match menu'), el('p', '', 'The battle goes on while this is open.'), el('p', 'net', (net.straight ? 'Direct connection' : 'Connection through relays') + ', ' + net.ping + ' ms there and back. Orders take effect after about ' + (net.D * 0.15 + 0.07).toFixed(1) + ' s.'), seg('Sound', 'sound', [[true, 'On'], [false, 'Off']]), seg('Music', 'music', [[true, 'On'], [false, 'Off']]), seg('Announcer', 'voice', [[true, 'On'], [false, 'Off']]), seg('Hints', 'hints', [[true, 'On'], [false, 'Off']]), seg('Unit badges', 'badges', [[true, 'On'], [false, 'Off']]), a]); }
   function netTick(dt) {
-    if (S.over || net.lost) return; const b = net.behind; acc += dt * TK * (b > 1 ? 1 + Math.min(8, b * 0.25) : 1); let n = 0; const lim = b > 4 ? 30 : 4; while (acc >= 1 && n++ < lim && !S.over) { if (S.tick % SF.Room.TICKS === 0 && !net.advance(S)) { acc = 1; break; } if (S.over) break; S.step(); acc--; } if (acc > 1) acc = 1; if (S.over) net.over = true;
+    acc = Math.min(1, net.drive(S, dt));
   }
   function netStatus() { const w = net && !S.over && !net.lost && net.waiting, d = $('#wait'); d.hidden = !w; if (w) d.textContent = w.who.length ? 'Waiting for ' + w.who.map(i => SF.OWNERS[i].name).join(' and ') + ' (' + w.left + ' s)' : 'Waiting for the connection'; }
 
@@ -319,7 +319,7 @@
     requestAnimationFrame(frame); if (!S || document.hidden) return; const raw = lastT ? (now - lastT) / 1000 : 0.016, dt = Math.min(0.1, raw); lastT = now; if (cover) return; if (!paused) t += dt;
     /* drop render resolution on slower tablets instead of dropping frames */
     if (!paused && t > 3) { slow = slow * 0.97 + (raw > 0.026 ? 0.03 : 0); if (slow > 0.6 && maxDpr > 0.8) { maxDpr = Math.max(0.75, Math.min(maxDpr, devicePixelRatio || 1) - 0.25); slow = 0; resize(); } }
-    if (net) netTick(dt); else if (!paused && !S.over) { acc += dt * TK; let n = 0; while (acc >= 1 && n++ < 3) { S.step(); acc--; if (S.over) break; } if (acc > 1) acc = 1; }
+    if (net) netTick(Math.min(0.5, raw)); else if (!paused && !S.over) { acc += dt * TK; let n = 0; while (acc >= 1 && n++ < 3) { S.step(); acc--; if (S.over) break; } if (acc > 1) acc = 1; }
     if (!demo && !paused) { const v = 14 * dt; if (keys.ArrowLeft) cam.x -= v; if (keys.ArrowRight) cam.x += v; if (keys.ArrowUp) cam.y -= v; if (keys.ArrowDown) cam.y += v; clampCam(); }
     if (demo && S.over) { title(); return; } events(); shake = Math.max(0, shake - dt); if (!paused || demo) A.heat = Math.max(0, A.heat - dt * 0.06); pings.forEach(p => { p.t += dt; }); pings = pings.filter(p => p.t < 4); draw(dt, Math.min(1, acc));
     if (!demo) { uiT += dt; if (uiT > 0.2) { uiT = 0; ui(); drawMini(); } if (net) { netStatus(); if ((S.over || net.lost) && !paused) end(); else if (!S.owners[S.me].alive && !fell) { fell = true; end(); } } else if (S.over && !paused) end(); else if (!paused && now - lastSave > 20000) save(); }
