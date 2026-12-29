@@ -27,6 +27,9 @@ Every unit has a `job` (`SF.JOB` in `game/data.js`), shown as a coloured badge o
 it on the map. The guide's verdicts are computed from the damage table `SF.MUL`, so they cannot drift from the rules. A few goldbloom fields on
 the mirror lines of the map are worth `SF.RICH` times as much salt, and hidden chests give `SF.CHEST` salt to whoever reaches them first.
 
+A group sent somewhere lines up by `SF.ROW`: tanks and infantry on the tapped point, anti-air, support, snipers and artillery behind them
+(`form` in `game/sim.js`). The four buttons above the commands select the whole army, crews, vehicles or aircraft (keys Q, W, E, R).
+
 ## Landscapes, special powers and levels
 - Landscapes (`SF.LANDS`): Salt Flats, Frostlands (river with bridges), Ember Fields (rock walls with passes) and Old Harbour (ruined city). Every map is
   mirrored four ways. Hills give ground units range, sight and cover (`SF.HILL`); nothing can be built on hills and bridges.

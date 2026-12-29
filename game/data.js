@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '1.8'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '1.9'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -84,6 +84,8 @@ SF.JOB = {
   haul:    { name: 'Harvester',         col: '#ff9db0' },
   base:    { name: 'Base vehicle',      col: '#ff9db0' }
 };
+/* Marching order: how many tiles behind the front line a unit takes its place when a mixed group is sent somewhere. */
+SF.ROW = { tank: 0, foot: 0, fire: 0, blast: 0, hunter: 0, scout: 0, fighter: 1.5, strike: 1.5, bomber: 1.5, flak: 2, mend: 2.5, sniper: 3, siege: 4.5, haul: 5.5, base: 5.5 };
 /* Landscapes. Terrain numbers: 0 open, 1 rough, 2 ridge or ruin (blocked), 3 brine, ice water or lava (blocked), 4 high ground, 5 bridge. */
 SF.LANDS = [
   { name: 'Salt Flats',   line: 'Open ground with brine pools and a few hills.', liquid: 'Brine' },
@@ -137,7 +139,7 @@ SF.U = {
   skiff:     { job: 'scout', f: 0, pick: 1, name: 'Skiff',     cat: 'v', from: 'dock',   hp: 170, speed: 3.8, r: 0.32, armor: 'light', cost: 350,  time: 6,  sight: 8, turret: true,
                wpn: { kind: 'bullet', dmg: 11, cd: 0.35, range: 4.5, air: true }, info: 'Fast scout. Good against crews.',
                tip: 'Explores the map, finds treasure chests and chases down crews and harvesters. Avoid battle tanks.' },
-  bulwark:   { job: 'tank', f: 0, pick: 2.6, name: 'Bulwark',   cat: 'v', from: 'dock',   hp: 440, speed: 2.2, r: 0.4,  armor: 'heavy', cost: 700,  time: 10, sight: 6.5, turret: true,
+  bulwark:   { job: 'tank', f: 0, pick: 2.6, name: 'Bulwark',   cat: 'v', from: 'dock',   hp: 460, speed: 2.2, r: 0.4,  armor: 'heavy', cost: 700,  time: 10, sight: 6.5, turret: true,
                wpn: { kind: 'shell', dmg: 46, cd: 1.5, range: 5, splash: 0.6 }, info: 'Battle tank for the front line.',
                tip: 'Your allrounder against vehicles and structures, and it can take a beating. Cannot shoot at aircraft, so bring Harpooners.' },
   kite:      { job: 'strike', f: 0, pick: 1.5, name: 'Kite',      cat: 'v', from: 'dock',   hp: 220, speed: 3.6, r: 0.38, armor: 'air',   cost: 700,  time: 11, sight: 8, need: ['loft'], fly: true,
@@ -184,7 +186,7 @@ SF.U = {
   skyhook:   { job: 'flak', f: 2, pick: 1.4, name: 'Skyhook',   cat: 'i', from: 'muster', hp: 62,  speed: 1.8, r: 0.19, armor: 'soft',  cost: 240,  time: 5.5, sight: 7,
                wpn: { kind: 'flak', dmg: 38, cd: 1.8, range: 6.7, air: true }, info: 'Missile crew. Shoots down aircraft.',
                tip: 'Cover against enemy aircraft with the longest reach of its kind. Also hurts vehicles. Weak against crews.' },
-  glider:    { job: 'strike', f: 2, pick: 1.2, name: 'Glider',    cat: 'i', from: 'muster', hp: 100,  speed: 2.7, r: 0.27, armor: 'air',   cost: 300,  time: 7,  sight: 7, need: ['dock'], fly: true,
+  glider:    { job: 'strike', f: 2, pick: 1.2, name: 'Glider',    cat: 'i', from: 'muster', hp: 100,  speed: 2.7, r: 0.27, armor: 'air',   cost: 320,  time: 7,  sight: 7, need: ['dock'], fly: true,
                wpn: { kind: 'bullet', dmg: 18, cd: 0.5, range: 3.8 }, info: 'Flying gunner. Good against crews.',
                tip: 'Crosses ridges and brine and hits crews from above. Cannot fight other aircraft and breaks easily.' },
   weaver:    { job: 'mend', f: 2, role: 'mender', pick: 0.8, name: 'Welder',    cat: 'i', from: 'muster', hp: 65,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 280,  time: 7,  sight: 7, need: ['loft'],
@@ -202,10 +204,10 @@ SF.U = {
   outrider:  { job: 'hunter', f: 2, pick: 1.6, name: 'Outrider',  cat: 'v', from: 'dock',   hp: 470, speed: 2.8, r: 0.4,  armor: 'light', cost: 590,  time: 9,  sight: 7, turret: true,
                wpn: { kind: 'pierce', dmg: 51, cd: 1.5, range: 6 }, info: 'Rail gun. Destroys vehicles.',
                tip: 'Outranges most tanks. Thinly armoured, so keep your distance. Cannot shoot at aircraft.' },
-  kestrel:   { job: 'fighter', f: 2, pick: 2, name: 'Kestrel',   cat: 'v', from: 'dock',   hp: 310, speed: 4.2, r: 0.38, armor: 'air',   cost: 720,  time: 9.5, sight: 9, fly: true,
+  kestrel:   { job: 'fighter', f: 2, pick: 2, name: 'Kestrel',   cat: 'v', from: 'dock',   hp: 310, speed: 4.2, r: 0.38, armor: 'air',   cost: 770,  time: 9.5, sight: 9, fly: true,
                wpn: { kind: 'flak', dmg: 44, cd: 0.95, range: 4.8, air: true }, info: 'Fast fighter. Rules the sky.',
                tip: 'Shoots down any aircraft and then harries vehicles. Stay away from anti-aircraft crews and towers.' },
-  nimbus:    { job: 'bomber', f: 2, pick: 1.1, name: 'Nimbus',    cat: 'v', from: 'dock',   hp: 850, speed: 1.6, r: 0.55, armor: 'air',   cost: 1500, time: 17, sight: 7, need: ['loft'], fly: true,
+  nimbus:    { job: 'bomber', f: 2, pick: 1.1, name: 'Nimbus',    cat: 'v', from: 'dock',   hp: 850, speed: 1.6, r: 0.55, armor: 'air',   cost: 1600, time: 17, sight: 7, need: ['loft'], fly: true,
                wpn: { kind: 'bomb', dmg: 105, cd: 1.9, range: 1.3, splash: 1.2 }, info: 'Bomber. Flattens structures and crowds.',
                tip: 'Flies right over the target and drops heavy bombs. Send Kestrels ahead, because it cannot defend itself against fighters.' }
 };

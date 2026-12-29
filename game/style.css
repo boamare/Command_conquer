@@ -95,3 +95,24 @@ input{font:700 24px/1 Roboto,system-ui,sans-serif;letter-spacing:.12em;text-tran
 @media(max-width:620px){.hero .bg{object-position:63% 100%}.hero .in{margin-top:26px;padding-top:0}.home h1{font-size:23vw}.hero::before{background:linear-gradient(180deg,rgba(36,24,38,.72) 0,rgba(36,24,38,.72) 42%,rgba(36,24,38,0) 66%),linear-gradient(0deg,var(--ink) 0,rgba(36,31,43,0) 10%)}.hero nav{padding-top:8px}.hero nav button{padding:0 11px}.guide{grid-template-columns:1fr 1fr;gap:8px}.gs{grid-template-columns:1fr 1fr}.gal .seg button{padding:0 11px}.home .lead,.st p{font-size:17px}#screen.title{background:rgba(30,25,37,.9)}.uhead>img{width:124px;height:93px}}
 @media(max-height:520px){.hero .in{padding-bottom:26px}.home h1{font-size:clamp(56px,20vh,90px);margin-bottom:10px}.home .lead{font-size:15px;margin-bottom:10px;line-height:1.4}.hero nav{padding-top:4px}.hero .acts{margin-top:0}.hero .acts button,.hero .acts button:not(.go){min-height:46px}.home .acts{position:static;background:none;padding:0}.more{margin-top:4px}}
 @media(hover:none){.guide button:hover,.stars button:hover{border-color:var(--line)}}
+
+/* ---- battle interface: compact dock, troop picker, faction colours ---- */
+#grade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 18% 0,rgba(255,214,150,.17),rgba(255,214,150,0) 55%),radial-gradient(120% 120% at 50% 45%,rgba(28,16,44,0) 58%,rgba(28,16,44,.42) 100%)}
+#grade.l1{background:radial-gradient(120% 90% at 18% 0,rgba(255,196,160,.2),rgba(255,196,160,0) 55%),radial-gradient(120% 120% at 50% 45%,rgba(24,44,96,0) 50%,rgba(24,44,96,.4) 100%)}
+#grade.l2{background:radial-gradient(120% 90% at 82% 100%,rgba(255,110,50,.16),rgba(255,110,50,0) 55%),radial-gradient(120% 120% at 50% 45%,rgba(34,10,24,0) 55%,rgba(34,10,24,.46) 100%)}
+#grade.l3{background:radial-gradient(120% 90% at 18% 0,rgba(255,226,170,.15),rgba(255,226,170,0) 55%),radial-gradient(120% 120% at 50% 45%,rgba(10,40,48,0) 55%,rgba(10,40,48,.42) 100%)}
+#hud{--panel:rgba(31,26,38,.88);--deep:#1f1a26}#hud.f1{--tide:#f0a63c}#hud.f2{--tide:#a996f5}
+#hud button,.chip,#dock,#mini,#hint,#placeBar,#toast div{border-radius:8px;corner-shape:bevel}
+.chip b,#tabs button,#pow b,#cmd button,#groups button{font-family:Stencil,Roboto,sans-serif;font-weight:800;letter-spacing:.02em}
+.chip{border-bottom:2px solid var(--tide)}.chip b{font-size:19px}#salt b{font-size:23px}#cmd button{font-size:17px}#pow b{font-size:18px}#groups button{font-size:17px}#groups small{font:500 11px/1.1 Roboto,sans-serif;letter-spacing:0}
+#bottom{gap:6px}#mini{width:136px;height:136px;border-color:var(--tide)}
+#dock{flex:0 1 auto;padding:6px;border-top:2px solid var(--tide)}
+#tabs{gap:4px;margin-bottom:5px}#tabs button{flex:0 1 104px;min-height:32px;font-size:16px;border-color:transparent;background:rgba(255,255,255,.06)}#tabs button.on{background:var(--tide);color:var(--deep);border-color:var(--tide)}
+#cards{gap:4px}.card{flex-basis:76px;height:76px;font-size:11.5px;line-height:1.15;background:linear-gradient(180deg,#453b50,#2d2636)}.card canvas{width:42px;height:42px;margin:1px auto 0}.card em{font-weight:700}.card .job{left:2px;top:2px;width:19px;height:19px}.card .n{right:2px;top:2px;min-width:19px;height:19px;line-height:19px;border-radius:10px;font-size:12px}.card .fill{height:4px}
+#sel{gap:6px}#sel:not(:empty){margin-bottom:5px}#sel .t{font-size:13px;max-width:560px}#sel .t b{font-size:15px}#sel button{min-height:36px;padding:0 11px;font-size:14px}#sel .job{width:24px;height:24px}
+#pick{position:absolute;right:10px;bottom:108px;width:176px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#pick button{padding:3px 0 2px;min-height:48px;background:var(--panel);border-color:var(--tide);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#pick i{font:700 12px/1.2 Roboto,sans-serif;font-variant-numeric:tabular-nums}#pick svg{pointer-events:none;color:var(--tide)}#pick .none{opacity:.45;border-color:var(--line)}#pick .on,#pick .on svg{color:var(--deep)}#pick .on{background:var(--tide)}
+#cmd{grid-template-columns:repeat(6,1fr);gap:4px}#cmd button{min-height:44px;grid-column:span 2}#cmd button:nth-child(-n+2){grid-column:span 3}
+#groups{bottom:162px;gap:4px}#groups button{min-height:40px}#pow{bottom:208px;height:46px}
+@media(max-height:520px){#mini{width:100px;height:100px}#dock{padding:4px}#tabs{margin-bottom:4px}#tabs button{min-height:29px;font-size:15px;flex-basis:92px}.card{flex-basis:68px;height:59px;font-size:10.5px}.card canvas{width:30px;height:30px}.card .job{width:16px;height:16px}#sel:not(:empty){margin-bottom:4px}#sel button{min-height:32px}
+#cmd button{min-height:38px;font-size:16px}#pick{bottom:94px}#pick button{min-height:44px}#groups{bottom:142px}#groups button{min-height:38px}#pow{bottom:184px;height:40px}.chip b{font-size:17px}#salt b{font-size:20px}}

@@ -21,6 +21,13 @@ console.log('maps ok');
   const o = JSON.parse(S.save()); for (const k of ['wild', 'wildN', 'hunters']) delete o[k]; const old = new SF.Sim({ save: JSON.stringify(o) }); for (let i = 0; i < 100 * T; i++) old.step(); assert.strictEqual(old.wild.length, 0); /* match saved before there was wildlife */
   /* power is meant to be tight: one plant carries the opening, not the whole base */
   for (const f of [0, 1, 2]) { const k = r => SF.B[SF.kind(f, r)].power, open = k('anchor') + k('windmast') + k('press') + k('muster') + k('dock'); assert(open >= 0, 'opening short of power ' + f); assert(open + k('loft') + k('press') < 0, 'power too plentiful ' + f); } console.log('wildlife + power ok'); }
+  /* marching order: tanks and infantry on the spot, anti-air behind them, artillery last; on the way out and on a retreat */
+  for (const land of [0, 2, 3]) { const F = new SF.Sim({ factions: [0, 1], size: 64, seed: 5, humans: 1, me: 0, enemies: 1, diff: 'easy', credits: 4000, land }), h = F.owners[0].home, L = Math.hypot(32 - h[0], 32 - h[1]), d = [(32 - h[0]) / L, (32 - h[1]) / L], T = []; F.owners[1].ai = false;
+    for (const [t, n] of [['bulwark', 4], ['picket', 8], ['harpooner', 3], ['cairn', 3], ['kite', 2]]) for (let i = 0; i < n; i++) T.push(F.addUnit(0, t, ...F.freeNear(h[0] + 4, h[1] + 4)));
+    for (const q of [0.75, 0.4]) { const x = h[0] + (32 - h[0]) * q, y = h[1] + (32 - h[1]) * q; F.order(T, 'move', x, y); assert.strictEqual(new Set(T.filter(u => !SF.U[u.type].fly).map(u => F.tileOf(u.ord.x, u.ord.y))).size, 18, 'one tile each'); for (let i = 0; i < 1300; i++) F.step(); const back = t => { const a = T.filter(u => u.type === t); return a.reduce((s, u) => s - (u.x - x) * d[0] - (u.y - y) * d[1], 0) / a.length; };
+      assert(T.every(u => u.ord.k === 'idle'), 'everyone arrives'); assert(Math.abs(back('picket')) < 2.5, 'infantry on the spot'); assert(back('harpooner') > back('bulwark') + 1.5, 'anti-air behind the tanks'); assert(back('cairn') > back('harpooner') + 1.5, 'artillery last ' + land); }
+    const c = T.filter(u => u.type === 'cairn'); F.order(c, 'move', h[0] + 6 * d[0], h[1] + 6 * d[1]); assert(Math.hypot(c.reduce((s, u) => s + u.ord.x, 0) / 3 - h[0] - 6 * d[0], c.reduce((s, u) => s + u.ord.y, 0) / 3 - h[1] - 6 * d[1]) < 2.5, 'artillery alone goes to the spot'); }
+  console.log('marching order ok');
 /* scripted human-side play: economy works, orders arrive, save/load round-trips */
 { const S = new SF.Sim({ size: 64, seed: 5, enemies: 1, credits: 4000, diff: 'easy' }), h = S.owners[0].home;
   const run = s => { for (let i = 0; i < s * T; i++) S.step(); };

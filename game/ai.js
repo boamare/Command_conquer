@@ -62,7 +62,7 @@
     for (const ch of S.chests) { if (ch.go > S.tick) continue; let b = null, bd = 9; for (const u of army) { if (u.wave) continue; const d = M.hyp(u.x - ch.x, u.y - ch.y); if (d < bd) { bd = d; b = u; } } if (b) { S.order([b], 'move', ch.x, ch.y); ch.go = S.tick + 20 * TK; } }
     const home = army.filter(u => !u.wave), idle = home.filter(u => u.ord.k === 'idle' && !u.tid);
     if (o.alert && S.tick - o.alert.t < 3 * TK) { const d = home.filter(u => u.ord.k === 'idle'); if (d.length) S.order(d, 'amove', o.alert.x, o.alert.y); }
-    else { const C = S.N / 2, rx = o.home[0] + (C - o.home[0]) * 0.3, ry = o.home[1] + (C - o.home[1]) * 0.3, far = idle.filter(u => M.hyp(u.x - rx, u.y - ry) > 6); if (far.length) S.order(far, 'amove', rx, ry); }
+    else { const C = S.N / 2, rx = o.home[0] + (C - o.home[0]) * 0.3, ry = o.home[1] + (C - o.home[1]) * 0.3, far = idle.filter(u => M.hyp(u.x - rx, u.y - ry) > 9); if (far.length) S.order(far, 'amove', rx, ry); }
     const need = Math.min(D.maxWave, D.wave + ai.wave * 3);
     if (sec > D.first && worth(home) >= Math.min(need + 2, cap - 1)) { ai.wave++; let v = 0; for (const u of home.sort((a, b) => a.id - b.id)) { if (v >= need) break; v += pts(u); u.wave = 1; } ai.target = -1; }
     const w = army.filter(u => u.wave && u.ord.k === 'idle' && !u.tid);

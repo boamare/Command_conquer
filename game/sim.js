@@ -135,16 +135,39 @@
     }
     spawn(o, type, b) {
       const d = B[b.type], p = this.freeNear(b.cx, b.y + d.h + 0.4), u = this.addUnit(o, type, p[0] + (this.rand() - 0.5) * 0.2, p[1]); u.ang = u.ta = Math.PI / 2;
-      if (b.rally && !U[type].cargo) this.order([u], 'move', b.rally[0], b.rally[1]); return u;
+      if (b.rally && !U[type].cargo) this.muster(u, b); return u;
     }
     order(us, k, x, y, tid) {
       if (tid) { for (const u of us) { if (!U[u.type].wpn) { const e = this.byId.get(tid); if (e && !U[u.type].cargo) { const p = this.pos(e); this.setMove(u, 'move', p[0], p[1]); } continue; } const e = this.byId.get(tid); if (e && !e.bld && U[e.type].fly && !U[u.type].wpn.air) { this.setMove(u, 'amove', e.x, e.y); continue; } u.ord = { k: 'attack', tid }; u.tid = tid; u.los = undefined; u.stuck = 0; } return; }
-      const used = new Set(), fly = us.filter(u => U[u.type].fly), gr = us.filter(u => !U[u.type].fly);
-      const g = this.freeNear(x, y), gt = this.tileOf(g[0], g[1]);
-      gr.sort((a, b) => M.hyp(a.x - x, a.y - y) - M.hyp(b.x - x, b.y - y));
-      if (gr.length === 1) { const f = this.isBlocked(x, y) ? g : [x, y]; this.setMove(gr[0], k, f[0], f[1], gt); }
-      else for (const u of gr) { const s = this.freeNear(g[0], g[1], used); used.add(this.tileOf(s[0], s[1])); this.setMove(u, k, s[0], s[1], gt); }
-      fly.forEach((u, i) => { const a = i * 2.4, r = 0.75 * Math.sqrt(i); this.setMove(u, k, Math.max(0.5, Math.min(this.N - 0.5, x + M.cos(a) * r)), Math.max(0.5, Math.min(this.N - 0.5, y + M.sin(a) * r)), gt); });
+      if (us.length === 1) { const u = us[0], g = this.freeNear(x, y), f = !U[u.type].fly && this.isBlocked(x, y) ? g : [x, y]; this.setMove(u, k, f[0], f[1], this.tileOf(g[0], g[1])); return; }
+      if (us.length) this.form(us, k, x, y);
+    }
+    /* Which way a group arriving at x, y should look: along its march, but never towards home, so that a retreat keeps the tanks between the guns and the enemy. */
+    facing(o, x, y, vx, vy) {
+      const h = this.owners[o].home; let hx = x - h[0], hy = y - h[1]; if (M.hyp(hx, hy) < 6) { hx = this.N / 2 - h[0]; hy = this.N / 2 - h[1]; }
+      if (M.hyp(vx, vy) < 2 || vx * hx + vy * hy < 0) { vx = hx; vy = hy; } const L = M.hyp(vx, vy); return L < 0.01 ? [1, 0] : [vx / L, vy / L];
+    }
+    /* A free tile near the wished spot that is on the same side of ridges and water as the tapped point; otherwise closer to that point. */
+    slot(g, F, x, y, used) {
+      for (const f of [1, 0.6, 0.3]) { const a = Math.max(0.5, Math.min(this.N - 0.5, g[0] + (x - g[0]) * f)), b = Math.max(0.5, Math.min(this.N - 0.5, g[1] + (y - g[1]) * f)), s = this.freeNear(a, b, used); if (M.hyp(s[0] - a, s[1] - b) < 2.5 && F[this.tileOf(s[0], s[1])] < M.hyp(s[0] - g[0], s[1] - g[1]) * 1.4 + 3) return s; }
+      return this.freeNear(g[0], g[1], used);
+    }
+    /* Tanks and infantry take the tapped point, everything else lines up behind them by SF.ROW. Aircraft share the depth but not the ground. */
+    form(us, k, x, y) {
+      let cx = 0, cy = 0; for (const u of us) { cx += u.x / us.length; cy += u.y / us.length; } const [dx, dy] = this.facing(us[0].o, x, y, x - cx, y - cy), g = this.freeNear(x, y), gt = this.tileOf(g[0], g[1]), F = this.field(gt), row = u => SF.ROW[U[u.type].job] || 0, side = u => u.x * -dy + u.y * dx, min = Math.min(...us.map(row));
+      for (const air of [false, true]) {
+        const used = new Set(), L = us.filter(u => !!U[u.type].fly === air); let free = -INF;
+        for (const r of [...new Set(L.map(row))].sort((a, b) => a - b)) {
+          const T = L.filter(u => row(u) === r).sort((a, b) => b.max - a.max || a.id - b.id), w = Math.max(3, Math.ceil(Math.sqrt(T.length * 2.2))), n = Math.ceil(T.length / w); let d = Math.max(r - min - (r === min ? (n - 1) / 2 : 0), free);
+          for (let i = 0; i < T.length; i += w, d++) { const R = T.slice(i, i + w).sort((a, b) => side(a) - side(b) || a.id - b.id); R.forEach((u, q) => { const l = (q - (R.length - 1) / 2) * 1.15, a = g[0] - dx * d - dy * l, b = g[1] - dy * d + dx * l; if (air) { this.setMove(u, k, Math.max(0.5, Math.min(this.N - 0.5, a)), Math.max(0.5, Math.min(this.N - 0.5, b)), gt); return; } const s = this.slot(g, F, a, b, used); used.add(this.tileOf(s[0], s[1])); this.setMove(u, k, s[0], s[1], gt); }); }
+          free = d;
+        }
+      }
+    }
+    /* new units line up around the rally point in the same way */
+    muster(u, b) {
+      const [x, y] = b.rally, vx = x - b.cx, vy = y - b.cy, L = M.hyp(vx, vy), [dx, dy] = this.facing(u.o, x, y, vx, vy), d = Math.min(SF.ROW[U[u.type].job] || 0, L * 0.6), g = this.freeNear(x, y), gt = this.tileOf(g[0], g[1]); if (U[u.type].fly) { this.setMove(u, 'move', x, y, gt); return; }
+      const used = new Set(); for (const e of this.units) if (e !== u && e.o === u.o && !U[e.type].fly && e.post && M.hyp(e.post[0] - x, e.post[1] - y) < 12) used.add(this.tileOf(e.post[0], e.post[1])); const s = this.slot(g, this.field(gt), g[0] - dx * d, g[1] - dy * d, used); this.setMove(u, 'move', s[0], s[1], gt);
     }
     setMove(u, k, x, y, gt) { if (k === 'amove' && !U[u.type].wpn) k = 'move'; u.ord = { k, x, y, gt: gt === undefined ? this.tileOf(x, y) : gt }; u.tid = 0; u.los = undefined; u.stuck = 0; u.post = [x, y]; }
     stop(us) { for (const u of us) { u.ord = { k: 'idle' }; u.tid = 0; u.post = [u.x, u.y]; } }
