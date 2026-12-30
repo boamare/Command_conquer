@@ -116,3 +116,6 @@ input{font:700 24px/1 Roboto,system-ui,sans-serif;letter-spacing:.12em;text-tran
 #groups{bottom:162px;gap:4px}#groups button{min-height:40px}#pow{bottom:208px;height:46px}
 @media(max-height:520px){#mini{width:100px;height:100px}#dock{padding:4px}#tabs{margin-bottom:4px}#tabs button{min-height:29px;font-size:15px;flex-basis:92px}.card{flex-basis:68px;height:59px;font-size:10.5px}.card canvas{width:30px;height:30px}.card .job{width:16px;height:16px}#sel:not(:empty){margin-bottom:4px}#sel button{min-height:32px}
 #cmd button{min-height:38px;font-size:16px}#pick{bottom:94px}#pick button{min-height:44px}#groups{bottom:142px}#groups button{min-height:38px}#pow{bottom:184px;height:40px}.chip b{font-size:17px}#salt b{font-size:20px}}
+#sel button.set{border-color:var(--tide)}#sel [data-rally]{display:flex;align-items:center;gap:5px;white-space:nowrap}
+@media(max-height:520px),(max-width:900px){#sel [data-rally] .lg{display:none}}
+@media(max-width:900px){#sel{gap:4px}#sel button{padding:0 7px;font-size:13px}#sel .t{min-width:72px}#sel [data-rally] .job{width:20px;height:20px}}

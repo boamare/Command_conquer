@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '1.9'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.0'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -43,7 +43,7 @@ SF.B = {
               wpn: { kind: 'beam', dmg: 145, cd: 2.8, range: 7.5, air: false }, info: 'Heavy beam tower. Shuts down when power is short.' },
   /* Kiln Company */
   foundry:  { f: 1, role: 'anchor',   name: 'Foundry',     w: 3, h: 3, hp: 2500, cost: 0,    time: 1,  power: 30,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
-  boiler:   { f: 1, role: 'windmast', name: 'Boiler',      w: 2, h: 2, hp: 650,  cost: 390,  time: 9,  power: 118, sight: 4,  info: 'Supplies 118 power.' },
+  boiler:   { f: 1, role: 'windmast', name: 'Reactor',     w: 2, h: 2, hp: 650,  cost: 390,  time: 9,  power: 118, sight: 4,  info: 'Atomic plant. Supplies 118 power.' },
   smelter:  { f: 1, role: 'press',    name: 'Smelter',     w: 3, h: 2, hp: 1050, cost: 1400, time: 13, power: -35, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Hauler.' },
   barrack:  { f: 1, role: 'muster',   name: 'Barrack',     w: 2, h: 2, hp: 900,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   forge:    { f: 1, role: 'dock',     name: 'Forge',       w: 3, h: 3, hp: 1350, cost: 1400, time: 15, power: -40, sight: 5,  need: ['press'], info: 'Builds tanks and the Wasp.' },
@@ -54,7 +54,7 @@ SF.B = {
               wpn: { kind: 'shell', dmg: 100, cd: 2.2, range: 6.5, splash: 0.9 }, info: 'Armoured cannon. Needs no steady power, cannot hit aircraft.' },
   /* Drift Guild */
   haven:    { f: 2, role: 'anchor',   name: 'Aerodrome',       w: 3, h: 3, hp: 2400, cost: 0,    time: 1,  power: 30,  sight: 9,  info: 'Your headquarters. Without it you cannot raise new structures.' },
-  sailmill: { f: 2, role: 'windmast', name: 'Turbine',   w: 2, h: 2, hp: 550,  cost: 230,  time: 5,  power: 64,  sight: 5,  info: 'Supplies 64 power.' },
+  sailmill: { f: 2, role: 'windmast', name: 'Solar Array', w: 2, h: 2, hp: 550, cost: 230,  time: 5,  power: 64,  sight: 5,  info: 'Solar panels. Supplies 64 power.' },
   still:    { f: 2, role: 'press',    name: 'Condenser',  w: 3, h: 2, hp: 950,  cost: 1350, time: 12, power: -25, sight: 6,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Gleaner.' },
   camp:     { f: 2, role: 'muster',   name: 'Ready Room', w: 2, h: 2, hp: 800, cost: 350,  time: 7,  power: -15, sight: 6,  need: ['windmast'], info: 'Trains crews on foot and flying crews.' },
   slip:     { f: 2, role: 'dock',     name: 'Hangar',     w: 3, h: 3, hp: 1200, cost: 1350, time: 14, power: -30, sight: 6,  need: ['press'], info: 'Builds wheeled vehicles, fighters and airships.' },
@@ -86,14 +86,14 @@ SF.JOB = {
 };
 /* Marching order: how many tiles behind the front line a unit takes its place when a mixed group is sent somewhere. */
 SF.ROW = { tank: 0, foot: 0, fire: 0, blast: 0, hunter: 0, scout: 0, fighter: 1.5, strike: 1.5, bomber: 1.5, flak: 2, mend: 2.5, sniper: 3, siege: 4.5, haul: 5.5, base: 5.5 };
-/* Landscapes. Terrain numbers: 0 open, 1 rough, 2 ridge or ruin (blocked), 3 brine, ice water or lava (blocked), 4 high ground, 5 bridge. */
+/* Landscapes. Terrain numbers: 0 open, 1 rough, 2 ridge or ruin (blocked), 3 brine, ice water or lava (blocked), 4 high ground, 5 bridge, 6 burnt-out house or vehicle (blocked). */
 SF.LANDS = [
   { name: 'Salt Flats',   line: 'Open ground with brine pools and a few hills.', liquid: 'Brine' },
   { name: 'Frostlands',   line: 'An icy river guards every base. Only bridges cross it.', liquid: 'Icy water' },
   { name: 'Ember Fields', line: 'Lava, black rock and narrow passes, watched by hills.', liquid: 'Lava' },
   { name: 'Old Harbour',  line: 'A ruined city. Fighting goes street by street.', liquid: 'Water' }
 ];
-SF.solid = t => t === 2 || t === 3;
+SF.solid = t => t === 2 || t === 3 || t === 6;
 /* ground units on high ground shoot and see farther and are harder to hit from below */
 SF.HILL = { range: 1, sight: 2, cover: 0.75 };
 
@@ -219,27 +219,36 @@ SF.WILD = {
   lizard:   { land: 2, name: 'Cinder Monitor', hp: 90, speed: 0.7, run: 4.6, r: 0.28, sight: 4, info: 'Basks beside lava and eats what the heat brings down.' },
   boar:     { land: 3, name: 'Harbour Boar', hp: 110, speed: 0.8, run: 4, r: 0.27, sight: 4, info: 'Roots through the ruins in small, bad-tempered families.' },
   trapper:  { name: 'Trapper', hp: 260, speed: 1.1, run: 1.6, r: 0.21, sight: 9, bounty: 300,
-              wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' }
+              wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' },
+  /* only in matches that switch it on; Sim.stepDragon says what it does */
+  dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 3000, fly: true, armor: 'scale',
+              wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 3,000 salt.' }
 };
+/* flee: shares of its health at which it breaks off and flies far away. first: seconds until a dragon arrives; again: until another comes after one was shot down; both [least, most].
+   burn: seconds a fire lasts, dps: its damage per second to everything on the ground within r tiles */
+SF.DRAGON = { flee: [0.7, 0.4], first: [150, 240], again: [300, 420], burn: 11, dps: 11, r: 0.8 };
 for (const k in SF.WILD) SF.U[k] = Object.assign({ f: -1, wild: true, cat: 'i', armor: 'soft', cost: 0 }, SF.WILD[k]);
+/* the rally point a new unit goes to: i crews on foot, v vehicles, a aircraft; harvesters and base vehicles stay at home */
+SF.sort = ty => { const d = SF.U[ty]; return d.cargo || d.founds ? '' : d.fly ? 'a' : d.cat; };
 SF.HERDS = { 48: 2, 64: 3, 80: 4 };
 /* the concrete type that fills a role for a faction */
 SF.kind = (f, role) => SF.KIND[f][role];
 SF.KIND = SF.FACTIONS.map((_, f) => { const m = {}; for (const T of [SF.B, SF.U]) for (const k in T) if (T[k].f === f && T[k].role) m[T[k].role] = k; return m; });
 
-/* damage multipliers: weapon kind -> armour */
+/* damage multipliers: weapon kind -> armour (scale: the dragon) */
 SF.MUL = {
-  bullet: { soft: 1,    light: 0.6, heavy: 0.22, struct: 0.22, air: 0.5 },
-  pierce: { soft: 0.35, light: 1.1, heavy: 1.1,  struct: 0.55, air: 1.2 },
-  flak:   { soft: 0.25, light: 0.7,  heavy: 0.55, struct: 0.3, air: 1.9 },
-  shell:  { soft: 0.6,  light: 1,   heavy: 0.9,  struct: 1,    air: 0 },
-  siege:  { soft: 1.1,  light: 0.8, heavy: 0.6,  struct: 1.4,  air: 0 },
-  long:   { soft: 2.4,  light: 0.5, heavy: 0.12, struct: 0.06, air: 0 },
-  charge: { soft: 0.5,  light: 0.8, heavy: 0.8,  struct: 2.2,  air: 0 },
-  beam:   { soft: 0.8,  light: 1,   heavy: 1,    struct: 1,    air: 0 },
-  flame:  { soft: 1.3,  light: 0.7, heavy: 0.3,  struct: 0.9,  air: 0 },
-  arc:    { soft: 1,    light: 1.1, heavy: 0.9,  struct: 0.5,  air: 1.1 },
-  bomb:   { soft: 1,    light: 0.9, heavy: 0.8,  struct: 1.3,  air: 0 }
+  bullet: { soft: 1,    light: 0.6, heavy: 0.22, struct: 0.22, air: 0.5, scale: 0.3 },
+  pierce: { soft: 0.35, light: 1.1, heavy: 1.1,  struct: 0.55, air: 1.2, scale: 0.7 },
+  flak:   { soft: 0.25, light: 0.7,  heavy: 0.55, struct: 0.3, air: 1.9, scale: 1 },
+  shell:  { soft: 0.6,  light: 1,   heavy: 0.9,  struct: 1,    air: 0, scale: 0 },
+  siege:  { soft: 1.1,  light: 0.8, heavy: 0.6,  struct: 1.4,  air: 0, scale: 0 },
+  long:   { soft: 2.4,  light: 0.5, heavy: 0.12, struct: 0.06, air: 0, scale: 0 },
+  charge: { soft: 0.5,  light: 0.8, heavy: 0.8,  struct: 2.2,  air: 0, scale: 0 },
+  beam:   { soft: 0.8,  light: 1,   heavy: 1,    struct: 1,    air: 0, scale: 0 },
+  flame:  { soft: 1.3,  light: 0.7, heavy: 0.3,  struct: 0.9,  air: 0, scale: 0 },
+  arc:    { soft: 1,    light: 1.1, heavy: 0.9,  struct: 0.5,  air: 1.1, scale: 0.7 },
+  bomb:   { soft: 1,    light: 0.9, heavy: 0.8,  struct: 1.3,  air: 0, scale: 0 },
+  fire:   { soft: 1.2,  light: 0.8, heavy: 0.4,  struct: 0.9,  air: 0.7, scale: 0 }
 };
 
 /* player colours, independent of the faction */

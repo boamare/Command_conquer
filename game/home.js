@@ -4,9 +4,9 @@
   const LORE = [
     ['When the water left, the lighthouse keepers stayed at their posts. They poured concrete around the lamps, kept the radios running and took in whoever walked out of the dust. Their grandchildren still wear sea green, and nobody has moved them yet.',
       'Structures that mend themselves, three kinds of tower and the longest guns.', 'No fighter aircraft. Harpooners and towers have to keep the sky clear.'],
-    ['The Company was a brickworks until it bought the stranded fleet for scrap. It melted the hulls down and found that armour plate sells better than bricks. Shares are paid out in salt, and so are the crews.',
+    ['The Company was a brickworks until it bought the stranded fleet for scrap. It melted the hulls down, found that armour plate sells better than bricks, and runs its reactors on what a submarine left behind. Shares are paid out in salt, and so are the crews.',
       'The heaviest tanks on the flats. Out of battle they repair themselves.', 'Slow on the march, with a single type of aircraft.'],
-    ['Coastguard pilots with no coast left to guard. They turned drained harbours into runways and now carry everything that crosses the plain by air: mail, water and, for the right price, bombs.',
+    ['Coastguard pilots with no coast left to guard. They turned drained harbours into runways, live off sunlight caught on solar panels and now carry everything that crosses the plain by air: mail, water and, for the right price, bombs.',
       'Fighters, bomber airships and flying crews. Quick, far-sighted, and builds farther from its base.', 'Lightly built. A fight on the ground at close range goes badly.']
   ];
   SF.pic = (n, alt) => { const i = new Image(); i.loading = 'lazy'; i.decoding = 'async'; i.alt = alt || ''; i.draggable = false; i.src = 'pics/' + n + '.webp'; return i; };
@@ -24,9 +24,9 @@
     const draw = () => {
       tabs.textContent = ''; SF.FACTIONS.map(f => f.name).concat('Wildlife').forEach((n, i) => { const f = i > 2 ? -1 : i; tabs.appendChild(btn(n, at.f === f ? 'on' : '', () => { at.f = f; draw(); })); });
       kinds.textContent = ''; kinds.hidden = at.f < 0; if (at.f >= 0) [['', 'All'], ['i', 'Crews'], ['v', 'Vehicles'], ['a', 'Aircraft'], ['s', 'Structures']].forEach(([g, n]) => kinds.appendChild(btn(n, at.g === g ? 'on' : '', () => { at.g = g; draw(); })));
-      note.textContent = at.f < 0 ? 'Roams every map and belongs to nobody.' : SF.FACTIONS[at.f].line; grid.textContent = '';
+      note.textContent = at.f < 0 ? 'Belongs to nobody. Animals and trappers roam every map, the dragon only where it is switched on.' : SF.FACTIONS[at.f].line; grid.textContent = '';
       for (const T of [U, B]) for (const ty in T) { const d = T[ty]; if (d.f !== at.f || (at.f >= 0 && at.g && group(ty) !== at.g)) continue; const b = btn('', '', () => open(ty)), top = el('div', 'gt'), st = el('div', 'gs'); b.dataset.type = ty; const ic = el('div', 'ic'); ic.appendChild(SF.pic(ty)); if (d.job) ic.appendChild(K.badgeEl(d.job));
-        top.append(el('b', '', d.name), el('i', '', d.cost ? num(d.cost) : '')); const j = el('em', '', d.job ? SF.JOB[d.job].name : d.wild ? (d.wpn ? 'Hunter' : 'Animal') : d.turret ? 'Tower' : 'Structure'); if (d.job) j.style.color = SF.JOB[d.job].col; for (const [k, v] of SF.figures(ty).slice(0, 4)) { const s = el('span'); s.append(el('small', '', k), el('strong', '', v)); st.appendChild(s); } b.append(ic, top, j, el('span', 'gi', SF.brief(d)), st); grid.appendChild(b); }
+        top.append(el('b', '', d.name), el('i', '', d.cost ? num(d.cost) : '')); const j = el('em', '', d.job ? SF.JOB[d.job].name : d.wild ? (ty === 'dragon' ? 'Monster' : d.wpn ? 'Hunter' : 'Animal') : d.turret ? 'Tower' : 'Structure'); if (d.job) j.style.color = SF.JOB[d.job].col; for (const [k, v] of SF.figures(ty).slice(0, 4)) { const s = el('span'); s.append(el('small', '', k), el('strong', '', v)); st.appendChild(s); } b.append(ic, top, j, el('span', 'gi', SF.brief(d)), st); grid.appendChild(b); }
     }; draw(); box.append(tabs, kinds, note, grid); return box;
   };
   /* the whole title page; o: {play, online, resume, help, details, web, full, at} */

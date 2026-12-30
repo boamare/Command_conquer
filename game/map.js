@@ -57,6 +57,15 @@
     const chests = [], nk = N > 64 ? 2 : 1;
     for (let q = 0; q < 4; q++) for (let k = 0; k < nk; k++) { let best = null, bs = -1; for (let i = 0; i < 60; i++) { const X = 2 + Math.floor(r() * (H - 2)), Y = 2 + Math.floor(r() * (H - 2)), d = M.hyp(X - base, Y - base), x = q & 1 ? N - 1 - X : X, y = q & 2 ? N - 1 - Y : Y, j = y * N + x;
       if (d < H * 0.42 || ter[j] > 1 || bloom[j] > 0 || chests.some(c => M.hyp(c.x - x, c.y - y) < 7)) continue; let w = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < N && v < N && SF.solid(ter[v * N + u])) w++; } w = Math.min(w, 9) + r() * 3; if (w > bs) { bs = w; best = { x: x + 0.5, y: y + 0.5 }; } } if (best) chests.push(best); }
-    return { N, land, ter, bloom, gold, chests, starts: [[base, f], [f, base], [base, base], [f, f]] };
+    /* what earlier wars left: burnt-out houses (two by two tiles) and vehicles (one tile), the same in every corner. They stand clear of
+       everything solid by two tiles, in a pinch by one, so they never close a passage, and away from bases, bloom and treasure. */
+    const wrecks = [], cars = N <= 48 ? 3 : N <= 64 ? 5 : 7, homes = N <= 48 ? 1 : N <= 64 ? 2 : 3;
+    for (const [w, want] of [[2, homes], [1, cars]]) for (let i = 0, n = 0; i < 500 && n < want; i++) {
+      const X = 3 + Math.floor(r() * (H - 6)), Y = 3 + Math.floor(r() * (H - 6)), gap = i > 250 ? 1 : 2; if (M.hyp(X - base, Y - base) < 9.5 || wrecks.some(k => M.hyp(k.x - X, k.y - Y) < 4.5)) continue;
+      let ok = true; for (let y = Y - gap; y < Y + w + gap && ok; y++) for (let x = X - gap; x < X + w + gap; x++) { const t = ter[y * N + x], in1 = x >= X && y >= Y && x < X + w && y < Y + w; if (t > 1 || bloom[y * N + x] > 0 && (in1 || gap === 2)) { ok = false; break; } }
+      if (!ok) continue; const S4 = [0, 1, 2, 3].map(q => [q & 1 ? N - X - w : X, q & 2 ? N - Y - w : Y]); if (chests.some(c => S4.some(([x, y]) => M.hyp(c.x - x - w / 2, c.y - y - w / 2) < 3))) continue;
+      n++; for (const [x, y] of S4) { wrecks.push({ x, y, w, v: Math.floor(r() * 6), f: r() < 0.6 ? 1 : 0 }); for (let b = 0; b < w; b++) for (let a = 0; a < w; a++) ter[(y + b) * N + x + a] = 6; }
+    }
+    return { N, land, ter, bloom, gold, chests, wrecks, starts: [[base, f], [f, base], [base, base], [f, f]] };
   };
 })();

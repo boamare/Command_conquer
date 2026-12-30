@@ -42,6 +42,16 @@ A group sent somewhere lines up by `SF.ROW`: tanks and infantry on the tapped po
 `SF.WILD` holds one animal per landscape and the trapper, a neutral hunter who only shoots back. They live in `S.wild`, apart from everyone's units,
 belong to owner -1 and never affect victory or statistics. Power plants supply little more than one opening needs, so power is a real constraint.
 
+## Rally points, ruins and the dragon
+Every player has up to three rally points in `owner.rally`: `i` crews on foot, `v` vehicles, `a` aircraft (`SF.sort` tells which one a unit uses). They hold for all
+buildings of that player; harvesters and base vehicles ignore them. The buttons appear when a building that makes such troops is selected.
+
+`SF.makeMap` scatters burnt-out houses and vehicles (`wrecks`, terrain 6), the same in all four corners and at least one free tile away from anything solid, so
+no passage is ever closed. `f` marks the burning ones; those flames are only drawn.
+
+The dragon is a match option (`dragon`, off by default; online the host decides). It lives in `S.wild` with its own rules in `Sim.stepDragon`; numbers are in
+`SF.U.dragon` and `SF.DRAGON`, and its armour is the column `scale` in `SF.MUL`. Its fires are in `S.fires` and hurt everything on the ground.
+
 ## Website
 `game/` is also the website, https://saltfront.world/ (also https://saltfront.vercel.app/; Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
@@ -62,7 +72,7 @@ instead of stopping. The match menu shows the kind of connection and its delay. 
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
   `data.js` holds all unit and structure numbers, so it is the place to tune balance.
-- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes, `wild.js` animals and trapper, `scenes.js` title pictures and gallery portraits in `game/pics/`) and the renderer that turns them into `game/sprites/`. To change the art, run
+- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes, `wild.js` animals and trapper, `ruins.js` burnt-out houses and vehicles and the dragon, `scenes.js` title pictures and gallery portraits in `game/pics/`) and the renderer that turns them into `game/sprites/`. To change the art, run
   `npm install` in `art/`, then `node art/render.js [name ...]` and `node android/icon.js`. three.js is not shipped in the app.
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
