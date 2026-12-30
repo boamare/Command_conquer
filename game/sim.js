@@ -27,6 +27,9 @@
         this.addUnit(i, SF.FACTIONS[f].scout, x + 0.5 + sx * 3.4, y + 0.5 + sy * 3.4);
       }
       this.wild = []; this.wildN = 0; this.hunters = 0; this.settle(); this.dragon = o.dragon ? this.tick + this.wait(SF.DRAGON.first) : 0; /* the tick a dragon arrives; 0: never */
+      this.storm = null; this.sky = o.sky ? this.tick + this.wait(SF.SKY.first) : 0; /* the tick the next storm begins; 0: always calm */
+      /* everything a replay needs: how the match began, and every order since */
+      this.log = o.demo ? null : { v: SF.VERSION, o: { size: o.size, seed: o.seed, enemies: o.enemies, credits: o.credits, diff: o.diff, land: o.land, dragon: !!o.dragon, sky: !!o.sky, factions: (o.factions || []).slice(), humans: o.humans, me: o.me }, c: [] };
       this.vision();
     }
     init() {
@@ -38,14 +41,19 @@
     /* explored tiles of one player; every device tracks all human players because building rules depend on it */
     explored(o) { return this.exps[o] || (this.exps[o] = new Uint8Array(this.N * this.N)); }
     save() {
-      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon']) o[k] = this[k];
+      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon', 'sky', 'storm', 'log']) o[k] = this[k];
       o.ter = Array.from(this.ter); o.bloom = Array.from(this.bloom, v => Math.round(v)); o.bloomMax = Array.from(this.bloomMax); o.gold = Array.from(this.gold); o.exp = Array.from(this.exp); o.v = 1;
       return JSON.stringify(o);
     }
     load(s) {
-      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
+      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; this.sky = o.sky || 0; this.storm = o.storm || null; this.log = o.log && o.log.v === SF.VERSION ? o.log : null; if (this.log) this.log.c.push([this.tick, -1]); /* a saved match goes on slightly rounded, so a replay has to take the same step */ delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
       this.init(); this.exp.set(o.exp); for (const u of this.units.concat(this.wild)) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
     }
+    /* what loading a saved match does, in place */
+    reload() { this.log = null; const s = this.save(); for (const k of Object.keys(this)) delete this[k]; this.load(s); }
+    /* an exact copy of the state and the way back to it, for jumping about in a replay */
+    snap() { const o = Object.assign({}, this); o.ev = []; o.fields = null; return structuredClone(o); }
+    restore(s) { for (const k of Object.keys(this)) delete this[k]; Object.assign(this, structuredClone(s)); this.fields = new Map(); }
     /* seeded, part of the match state */
     rand() { this.rs = (this.rs + 0x6D2B79F5) | 0; let t = Math.imul(this.rs ^ (this.rs >>> 15), 1 | this.rs); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
     emit(t, o) { if (this.ev.length < 600) this.ev.push(Object.assign({ t }, o)); }
@@ -177,6 +185,7 @@
     cmd(o, c) {
       const ow = this.owners[o]; if (!ow || !ow.alive || !c || typeof c !== 'object') return; const own = (t, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(t, k), num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= this.N;
       const e = id => { const x = this.byId.get(id); return x && x.o === o ? x : null; }, us = () => { const seen = new Set(); return (Array.isArray(c.u) ? c.u.slice(0, 200) : []).map(e).filter(x => x && !x.bld && !seen.has(x) && seen.add(x)); }, b = e(c.id), at = num(c.x) && num(c.y);
+      if (this.log) this.log.c.push([this.tick, o, c]);
       switch (c.k) {
         case 'buy': if ((own(B, c.t) && B[c.t].role !== 'anchor') || own(U, c.t)) this.enqueue(o, c.t); break;
         case 'cancel': if (own(B, c.t) || own(U, c.t)) this.cancel(o, c.t); break;
@@ -196,7 +205,7 @@
       }
     }
     /* fingerprint of the match state, compared between devices */
-    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); } return h >>> 0; }
+    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); } if (this.storm) f(this.storm.from); f(this.sky); return h >>> 0; }
 
     /* ---------- path fields ---------- */
     field(gt) {
@@ -236,7 +245,7 @@
       }
       const dx = ax - u.x, dy = ay - u.y, L = M.hyp(dx, dy); if (L < 0.02) { if (!u.los) u.los = undefined; return false; }
       const want = M.atan(dy, dx), turn = (d.cat === 'i' ? 14 : d.r > 0.5 ? 2.6 : 5) * DT, a = angDiff(u.ang, want); u.ang += Math.max(-turn, Math.min(turn, a));
-      const left = angDiff(u.ang, want), k = Math.max(0, M.cos(left)); let sp = d.speed * DT * (d.fly ? Math.max(0.3, k) : k * k); if (sp > L) sp = L;
+      const left = angDiff(u.ang, want), k = Math.max(0, M.cos(left)); let sp = d.speed * this.drag() * DT * (d.fly ? Math.max(0.3, k) : k * k); if (sp > L) sp = L;
       const mx = dx / L * sp, my = dy / L * sp; u.mv = 1; this.nudge(u, mx, my, d.fly); return false;
     }
     nudge(u, mx, my, fly) {
@@ -356,6 +365,22 @@
     }
 
     /* ---------- the dragon ---------- */
+    /* ---------- storms ---------- */
+    weather() { const s = this.storm; return s && this.tick >= s.from ? SF.SKY.kinds[s.k] : null; }
+    eyes() { const w = this.weather(); return w ? w.sight : 1; }
+    drag() { const w = this.weather(); return w ? w.speed : 1; }
+    stepSky() {
+      const T = this.tick, Y = SF.SKY; let s = this.storm;
+      if (!s) { if (T < this.sky - Y.warn * TK) return; const L = Y.lands[this.land], k = L[Math.floor(this.rand() * L.length)]; s = this.storm = { k, from: this.sky, to: this.sky + this.wait(Y.last) }; this.emit('sky', { k, p: 'warn' }); return; }
+      if (T === s.from) this.emit('sky', { k: s.k, p: 'on' }); if (T >= s.to) { this.storm = null; this.sky = T + this.wait(Y.gap); this.emit('sky', { k: s.k, p: 'off' }); return; }
+      const w = this.weather(); if (w && w.every && (T - s.from) % Math.round(w.every * TK) === 0) this.lightning(w);
+    }
+    /* a powered coil close by draws the lightning and is charged at once; elsewhere it hits the ground */
+    lightning(w) {
+      const at = { x: 1 + this.rand() * (this.N - 2), y: 1 + this.rand() * (this.N - 2) }; let rod = null, bd = w.rod; for (const b of this.blds) if (B[b.type].grid && B[b.type].wpn.kind === 'arc' && !b.off) { const d = M.hyp(b.cx - at.x, b.cy - at.y); if (d < bd) { bd = d; rod = b; } }
+      if (rod) { rod.cd = 0; this.emit('bolt', { x: rod.cx, y: rod.cy, rod: rod.type }); return; } this.emit('bolt', at);
+      for (const e of this.units.concat(this.wild)) if (e.hp > 0) { const d = this.dist(at, e); if (d < w.r) this.damage(e, w.dmg * (1 - 0.5 * d / w.r), 'arc', null); } for (const b of this.blds.slice()) if (this.dist(at, b) < 0.4) this.damage(b, w.dmg, 'arc', null);
+    }
     wait(r) { return Math.floor((r[0] + this.rand() * (r[1] - r[0])) * TK); }
     arrive() { const N = this.N, a = this.rand() * (N - 6) + 3, s = Math.floor(this.rand() * 4), u = this.addWild('dragon', 1, 1, -99); [u.x, u.y] = s === 0 ? [1, a] : s === 1 ? [N - 1, a] : s === 2 ? [a, 1] : [a, N - 1]; u.px = u.x; u.py = u.y; u.ang = u.ta = M.atan(N / 2 - u.y, N / 2 - u.x); u.cd = 4; this.emit('dragon', {}); }
     /* It never stops: it glides from one random place to the next, about every other time over the structures of a player drawn by lot,
@@ -389,7 +414,7 @@
       for (const b of this.blds.slice()) this.stepBld(b);
       for (const u of this.units) { u.px = u.x; u.py = u.y; u.mv = 0; }
       for (const u of this.units) if (u.hp > 0) this.stepUnit(u);
-      this.stepWild();
+      this.stepWild(); if (this.sky) this.stepSky();
       if (this.fires.length) this.stepFires(); if (this.powers.length) this.stepPowers(); this.stepShots(); this.units = this.units.filter(u => u.hp > 0); this.separate();
       if (T % 5 === 0) { this.vision(); this.treasure(); } if (T % (10 * TK) === 1) this.record();
       if (T % 40 === 0) { for (let i = 0; i < this.bloom.length; i++) if (this.bloomMax[i] > 0 && this.bloom[i] < this.bloomMax[i]) this.bloom[i] = Math.min(this.bloomMax[i], this.bloom[i] + 1.6); this.checkEnd(); }
@@ -407,7 +432,7 @@
       if (b.repair) { if (b.hp >= b.max) b.repair = false; else { const c = d.cost ? d.cost * 0.4 * (b.max * 0.04 * DT) / b.max : 0.3 * DT * 10; if (o.credits >= c) { o.credits -= c; b.hp = Math.min(b.max, b.hp + b.max * 0.04 * DT); } } }
       const m = SF.FACTIONS[o.f].mend.bld; if (m && b.hp < b.max && this.tick - b.hit > 8 * TK) b.hp = Math.min(b.max, b.hp + b.max * m * DT);
       if (b.up) { b.up += DT * (this.pow[b.o] && this.pow[b.o].low ? 0.5 : 1) / Math.max(8, d.time * 1.5); if (b.up >= 1) { b.up = 0; b.lv = (b.lv || 0) + 1; const x = Math.round(d.hp * SF.LEVEL.hp); b.max += x; b.hp += x; this.emit('upgraded', { o: b.o, type: b.type, lv: b.lv, x: b.cx, y: b.cy }); } }
-      if (!d.wpn || this.tick - b.born < TK) return; const w = d.wpn, far = this.reach(b, w); if (b.cd > 0) b.cd -= DT; if (d.grid && this.pow[b.o] && this.pow[b.o].low) { b.off = 1; return; } b.off = 0;
+      if (!d.wpn || this.tick - b.born < TK) return; const w = d.wpn, far = this.reach(b, w); if (b.cd > 0) { const y = w.kind === 'arc' && this.weather(); b.cd -= DT * (y && y.charge || 1); } if (d.grid && this.pow[b.o] && this.pow[b.o].low) { b.off = 1; return; } b.off = 0;
       let e = b.tid && this.byId.get(b.tid); if (e && (this.dist(b, e) > far || (w.min && this.dist(b, e) < w.min))) e = null; if (!e && (this.tick + b.id) % 5 === 0) e = this.acquire(b, w, far); b.tid = e ? e.id : 0;
       if (e) { const p = this.pos(e), want = M.atan(p[1] - b.cy, p[0] - b.cx), a = angDiff(b.ang, want); b.ang += Math.max(-0.35, Math.min(0.35, a)); if (Math.abs(a) < 0.3 && b.cd <= 0) this.fire(b, w, e); }
     }
@@ -422,7 +447,7 @@
       if (o.k === 'attack') { if (!e) { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; return; } }
       else if (w && (this.tick + u.id) % 8 === 0) {
         if (o.k === 'move') { e = d.turret ? this.acquire(u, w, far) : null; }
-        else { const near = this.acquire(u, w, far); if (near) e = near; else if (!e || o.k === 'amove') e = this.acquire(u, w, Math.max(d.sight, far)); if (o.k === 'idle' && e && M.hyp(u.x - u.post[0], u.y - u.post[1]) > 6) e = null; }
+        else { const near = this.acquire(u, w, far); if (near) e = near; else if (!e || o.k === 'amove') e = this.acquire(u, w, Math.max(d.sight * this.eyes(), far)); if (o.k === 'idle' && e && M.hyp(u.x - u.post[0], u.y - u.post[1]) > 6) e = null; }
         u.tid = e ? e.id : 0;
       }
       let moving = false;
@@ -485,8 +510,8 @@
     }
     vision() {
       const N = this.N, me = this.me, v = this.vis.fill(0); const see = (E, mine, x, y, r) => { const r2 = r * r; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(N - 1, x + r); i++) { const a = i + 0.5 - x, b = j + 0.5 - y; if (a * a + b * b <= r2) { E[j * N + i] = 1; if (mine) v[j * N + i] = 1; } } };
-      const track = o => o === me || this.owners[o].human;
-      for (const u of this.units) if (track(u.o)) see(this.explored(u.o), u.o === me, u.x, u.y, U[u.type].sight + (this.high(u) ? SF.HILL.sight : 0)); for (const b of this.blds) if (track(b.o)) see(this.explored(b.o), b.o === me, b.cx, b.cy, B[b.type].sight + 1);
+      const F = this.eyes(), track = o => o === me || this.owners[o].human;
+      for (const u of this.units) if (track(u.o)) see(this.explored(u.o), u.o === me, u.x, u.y, (U[u.type].sight + (this.high(u) ? SF.HILL.sight : 0)) * F); for (const b of this.blds) if (track(b.o)) see(this.explored(b.o), b.o === me, b.cx, b.cy, (B[b.type].sight + 1) * F);
       for (const b of this.blds) if (b.o !== me && !b.seen) { const d = B[b.type]; for (let y = b.y; y < b.y + d.h; y++) for (let x = b.x; x < b.x + d.w; x++) if (v[y * N + x]) b.seen = true; }
     }
     visible(x, y) { return this.vis[this.tileOf(x, y)] === 1; }

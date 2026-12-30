@@ -52,6 +52,14 @@ no passage is ever closed. `f` marks the burning ones; those flames are only dra
 The dragon is a match option (`dragon`, off by default; online the host decides). It lives in `S.wild` with its own rules in `Sim.stepDragon`; numbers are in
 `SF.U.dragon` and `SF.DRAGON`, and its armour is the column `scale` in `SF.MUL`. Its fires are in `S.fires` and hurt everything on the ground.
 
+## Storms and replays
+`SF.SKY` in `game/data.js` holds kinds, timing and effects of the storms; `stepSky` in `game/sim.js` runs them from the match's own random numbers,
+so every device in an online match sees the same weather.
+
+`Sim.log` keeps how a match began and every order given. `game/replay.js` works the match out again from that, exactly, and copies the state every
+90 seconds to jump back quickly. The last eight matches stay in the browser's storage (`sf.reps`, `sf.rep.<id>`); older ones give way when it is full.
+A replay only plays with the `SF.VERSION` it was recorded with, so raise that number whenever a change alters the simulation.
+
 ## Names, victory and high scores
 A player's name is kept on the device, travels with the lobby messages (`SF.cleanName` filters whatever arrives) and stands in lobby, messages and report.
 `SF.score` in `game/data.js` turns the figures of a victory into points. `game/score.js` draws the victory screen and the list.
@@ -90,6 +98,7 @@ instead of stopping. The match menu shows the kind of connection and its delay. 
 - `tests/balance.js` - win rates between factions, for tuning.
 - `tests/ui.test.js` - touch-input run of the real page (needs Playwright; `FAC=0|1|2` picks the faction).
 - `tests/guide.test.js` - unit guide, badges, goldbloom and treasure in the real page.
+- `tests/replay.test.js` - storms, exact playback and jumps; with a directory, the replay page.
 - `tests/scores.test.js` - high-score service against a make-believe store, small map, victory screen and list in the real page.
 - `tests/home.test.js` - title page, gallery, touch scrolling, full screen and wildlife in the real page.
 - `tests/more.test.js` - landscapes, special powers, upgrades, announcer and report in the real page.

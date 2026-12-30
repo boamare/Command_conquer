@@ -139,3 +139,12 @@ input.name{font:600 18px/1 Roboto,system-ui,sans-serif;letter-spacing:0;text-tra
 @media(max-height:520px){.win .sheet{gap:10px 24px;padding:8px 0}.win h1{font-size:clamp(50px,11vw,92px)}.win .flag{width:120px;height:92px;margin:0}.win .sub{font-size:14px}.wr{padding:10px 14px}.total b{font-size:40px}.parts{margin:4px 0 6px}.parts div{padding:1px 0;font-size:13px}.enter input.name{height:38px}.send{min-height:38px}.win .acts{position:static;background:none;padding:0;margin:8px 0 0}.win .acts button,.win .acts .go{min-height:38px;font-size:14px;padding:0 10px}.sheet .enter p{margin:4px 0 0;font-size:12px}}
 @media(max-height:520px){.done .parts{display:none}}
 @media(prefers-reduced-motion:reduce){.win *{animation:none!important}}
+/* ---- storms and replays ---- */
+#sky .lbl{color:var(--salt)}#sky.on{background:#5a3a22;border-color:#ffb45e}
+.replay #dock,.replay #pow,.replay #groups,.replay #pick,.replay #cmd,.replay #hint,.replay #salt,.replay #power,.replay #pop,.replay #clock,.replay #menuBtn,.replay #placeBar{display:none!important}
+.replay #bottom{right:10px}#rep{flex:1;min-width:0;max-width:860px;background:var(--panel);border-radius:8px;border-top:2px solid var(--tide);padding:8px 10px;pointer-events:auto}#rep[hidden]{display:none}
+.rwho{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:14px;margin-bottom:7px}.rwho span{display:inline-flex;align-items:center;gap:6px}.rwho i{width:11px;height:11px;border-radius:3px}.rwho b{font-variant-numeric:tabular-nums;color:#ffe08a}
+.rtop{display:flex;gap:6px;flex-wrap:wrap}#rep button{min-height:40px;padding:0 12px;font-size:14px;white-space:nowrap}#rep .rplay{min-width:78px;font-weight:700}.rspeed{display:flex;gap:4px}#rep .rspeed button{padding:0 10px}#rep button.on{background:#ffd45e;border-color:#ffd45e;color:#2b2008}
+.rtime{display:flex;align-items:center;gap:12px;margin-top:6px}.rtime input{flex:1;min-width:0;height:32px;margin:0;accent-color:#ffd45e;background:none;border:0;padding:0}.rtime b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.reps{display:grid;gap:8px}.rrow{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border-radius:8px;padding:10px 12px}.rrow>div{flex:1;min-width:0}.rrow span{display:block;font-size:14px;color:#d5cad0}.rrow .dim{color:var(--dim)}.rrow .go{min-height:46px;padding:0 18px}.rrow button:disabled{opacity:.4}
+@media(max-height:520px){#rep{padding:5px 8px}.rwho{font-size:12px;margin-bottom:4px}#rep button{min-height:34px;padding:0 9px;font-size:13px}.rtime{margin-top:2px}.rtime input{height:26px}}

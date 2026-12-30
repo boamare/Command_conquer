@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '2.1'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.2'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -95,6 +95,14 @@ SF.LANDS = [
   { name: 'Ember Fields', line: 'Lava, black rock and narrow passes, watched by hills.', liquid: 'Lava' },
   { name: 'Old Harbour',  line: 'A ruined city. Fighting goes street by street.', liquid: 'Water' }
 ];
+/* Storms (seconds): announced 'warn' ahead, over everybody alike. sight and speed are factors on every player's troops and structures;
+   charge: how much faster Tesla Coils and Storm Rods recharge; every: time between two lightning strikes, dmg and r: what one does. */
+SF.SKY = { first: [200, 320], gap: [230, 380], last: [55, 85], warn: 12, lands: [['sand', 'thunder'], ['snow'], ['ash', 'thunder'], ['thunder', 'sand']], kinds: {
+  sand:    { name: 'Sandstorm',    line: 'Nobody sees far.', sight: 0.6, speed: 1 },
+  ash:     { name: 'Ash storm',    line: 'Nobody sees far.', sight: 0.6, speed: 1 },
+  snow:    { name: 'Blizzard',     line: 'Everybody sees less and moves slower.', sight: 0.7, speed: 0.85 },
+  thunder: { name: 'Thunderstorm', line: 'Tesla Coils and Storm Rods recharge faster. Lightning strikes at random.', sight: 0.9, speed: 1, charge: 1.6, every: 2.5, dmg: 70, r: 1.3, rod: 7 }
+} };
 SF.solid = t => t === 2 || t === 3 || t === 6;
 /* ground units on high ground shoot and see farther and are harder to hit from below */
 SF.HILL = { range: 1, sight: 2, cover: 0.75 };
