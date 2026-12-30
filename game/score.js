@@ -7,7 +7,8 @@
   SF.scores = {
     load() { if (!got || Date.now() - got.at > 60000) { const p = ask(); got = { at: Date.now(), p }; p.catch(() => { got = null; }); } return got.p; },
     /* the device number only serves to keep one entry per device; the service stores a scrambled form and never shows it */
-    async send(id, name, f, r) { const d = await ask({ method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, name, f, r }) }); got = { at: Date.now(), p: Promise.resolve(d) }; return d; }
+    async send(id, name, f, r) { const d = await ask({ method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, name, f, r }) }); got = { at: Date.now(), p: Promise.resolve(d) }; try { localStorage.setItem('sf.entered', id); } catch (e) { /* no storage */ } return d; },
+    async drop(id) { const d = await ask({ method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, gone: true }) }); got = { at: Date.now(), p: Promise.resolve(d) }; localStorage.removeItem('sf.entered'); return d; }
   };
   /* rows of a high-score list; mine: my place, drawn in colour */
   function table(el, top, mine) {
@@ -17,7 +18,9 @@
   }
   /* a box that fills itself when it comes into view */
   SF.board = function (el) {
-    const box = el('div', 'boardbox', 'Loading'); const go = () => SF.scores.load().then(d => { box.textContent = ''; box.appendChild(d.top.length ? table(el, d.top) : el('p', '', 'Nobody has entered a victory yet. The first place is free.')); }, () => { box.textContent = 'The high scores cannot be reached right now.'; });
+    const box = el('div', 'boardbox', 'Loading'); const fill = d => { box.textContent = ''; box.appendChild(d.top.length ? table(el, d.top) : el('p', '', 'Nobody has entered a victory yet. The first place is free.'));
+      let id = null; try { id = localStorage.getItem('sf.entered'); } catch (e) { /* no storage */ } if (!id) return; const b = el('button', 'drop', 'Remove my entry'); let sure = false; b.onclick = () => { if (!sure) { sure = true; b.textContent = 'Really remove it?'; return; } b.disabled = true; SF.scores.drop(id).then(fill, () => { b.disabled = false; sure = false; b.textContent = 'Did not work. Try again'; }); }; box.appendChild(b); };
+    const go = () => SF.scores.load().then(fill, () => { box.textContent = 'The high scores cannot be reached right now.'; });
     if (typeof IntersectionObserver === 'undefined') go(); else { const o = new IntersectionObserver(L => { if (L.some(x => x.isIntersecting)) { o.disconnect(); go(); } }, { rootMargin: '300px' }); o.observe(box); } return box;
   };
   /* one line to type a name into; save(name) runs on every change */

@@ -1,6 +1,7 @@
 /* Saltfront - the global high scores: one JSON file in Vercel Blob, the best victory of every device, 100 places.
    GET  -> {top: [{n, s, f, d, e, t, at}]}   name, score, faction, difficulty, opponents, seconds, day
    POST {id, name, f, r} -> {rank, best, score, top}   r: the figures SF.score works with
+   POST {id, gone: true} -> {top}   takes the device's own entry out
    The points are worked out here, and impossible figures are refused. The battle itself runs on the player's device, though,
    so somebody determined can still make up a plausible victory. */
 const { get, put, BlobPreconditionFailedError } = require('@vercel/blob'), crypto = require('crypto');
@@ -10,6 +11,7 @@ async function read() {
   const b = await get(FILE, { access: 'private', useCache: false }); if (!b || b.statusCode !== 200) return { list: [], tag: null };
   return { list: JSON.parse(await new Response(b.stream).text()), tag: b.blob.etag };
 }
+const hash = v => crypto.createHash('sha256').update(v).digest('hex').slice(0, 20);
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 /* figures of a victory that could have happened */
 const sound = r => r && typeof r === 'object' && Object.hasOwn(SF.SCORE, r.diff) && int(r.foes, 1, 3) && int(r.sec, 90, 6 * 3600) && int(r.razed, 1, 600) && int(r.kills, 0, 5000) && int(r.lost, 0, 5000) && int(r.dragons, 0, 60) && r.kills <= r.sec * 1.5 && r.dragons <= 1 + r.sec / 240;
@@ -24,8 +26,12 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') { const { list } = await read(); res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600'); return res.status(200).json({ top: open(list) }); }
     res.setHeader('Cache-Control', 'no-store'); if (req.method !== 'POST') return res.status(405).json({ error: 'method' }); if (hasty(String(req.headers['x-forwarded-for'] || ''))) return res.status(429).json({ error: 'busy' });
     let m; try { m = typeof req.body === 'string' ? req.body.length > 2000 ? null : JSON.parse(req.body) : req.body; } catch (e) { m = null; } /* sent as text, so that the app needs no extra permission round trip */
+    if (m && m.gone === true && typeof m.id === 'string' && /^[a-f0-9]{24}$/.test(m.id)) {
+      const id = hash(m.id); for (let i = 0; i < 5; i++) { const { list, tag } = await read(), L = list.filter(x => x.id !== id); if (L.length === list.length) return res.status(200).json({ top: open(L) });
+        try { await put(FILE, JSON.stringify(L), { access: 'private', contentType: 'application/json', addRandomSuffix: false, cacheControlMaxAge: 60, allowOverwrite: true, ifMatch: tag }); return res.status(200).json({ top: open(L) }); } catch (e) { if (!(e instanceof BlobPreconditionFailedError) || i === 4) throw e; await new Promise(k => setTimeout(k, 80 + Math.random() * 250)); } }
+    }
     const n = SF.cleanName(m && m.name), r = m && m.r; if (!n || !m || !int(m.f, 0, 2) || typeof m.id !== 'string' || !/^[a-f0-9]{24}$/.test(m.id) || !sound(r)) return res.status(400).json({ error: 'figures' });
-    const s = SF.score(r).total, id = crypto.createHash('sha256').update(m.id).digest('hex').slice(0, 20), row = { id, n, s, f: m.f, d: r.diff, e: r.foes, t: r.sec, at: new Date().toISOString().slice(0, 10) };
+    const s = SF.score(r).total, id = hash(m.id), row = { id, n, s, f: m.f, d: r.diff, e: r.foes, t: r.sec, at: new Date().toISOString().slice(0, 10) };
     for (let i = 0; i < 5; i++) {
       const { list, tag } = await read(), old = list.find(x => x.id === id), best = old && old.s >= s ? old : null, L = list.filter(x => x.id !== id); L.push(best ? Object.assign({}, best, { n }) : row); L.sort((a, b) => b.s - a.s || (a.at < b.at ? -1 : 1));
       const rank = L.findIndex(x => x.id === id) + 1, top = L.slice(0, PLACES), out = { rank: rank <= PLACES ? rank : 0, best: best ? best.s : s, score: s, top: open(top) };

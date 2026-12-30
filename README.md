@@ -58,7 +58,7 @@ A player's name is kept on the device, travels with the lobby messages (`SF.clea
 
 `game/api/scores.js` is the only server code: a Vercel function that keeps the best 100 victories, one per device, in a single private file in Vercel Blob
 (store `saltfront-scores`, access through the environment variable `BLOB_READ_WRITE_TOKEN` that Vercel sets). It works the points out itself and refuses
-impossible figures, but the battle runs on the player's device, so a determined cheat can still invent a plausible victory. To remove an entry, edit or delete
+impossible figures, but the battle runs on the player's device, so a determined cheat can still invent a plausible victory. A player can take their own entry out again on the title page. To remove others, edit or delete
 `scores.json` in the store. The app calls the same service through https://saltfront.world.
 
 The small map only shows while the player owns the structure with the role `loft` (Signal Loft, Watchtower, Skywatch).
