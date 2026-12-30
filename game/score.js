@@ -2,9 +2,14 @@
 (function () {
   const URL_ = location.protocol.startsWith('http') ? '/api/scores' : SF.SITE + 'api/scores', mmss = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'), num = v => v.toLocaleString('en'), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   const LEVEL = { easy: 'Calm', normal: 'Brisk', hard: 'Severe', human: 'Online' }; for (const k in SF.DIFF) LEVEL[k] = SF.DIFF[k].label;
-  async function ask(opt) { const c = new AbortController(), tm = setTimeout(() => c.abort(), 12000); try { const r = await fetch(URL_, Object.assign({ signal: c.signal }, opt)); if (!r.ok) throw new Error('scores ' + r.status); return await r.json(); } finally { clearTimeout(tm); } }
-  let got = null;
+  async function ask(opt) { const c = new AbortController(), tm = setTimeout(() => c.abort(), 12000); try { const r = await fetch(URL_, Object.assign({ signal: c.signal }, opt)); if (!r.ok) throw Object.assign(new Error('scores ' + r.status), { status: r.status }); return await r.json(); } finally { clearTimeout(tm); } }
+  let got = null, busy = false;
+  /* victories not yet entered wait on the device: they go in when the player leaves the victory screen, or at the next start */
+  const waiting = () => { try { const q = JSON.parse(localStorage.getItem('sf.wins')); return Array.isArray(q) ? q : []; } catch (e) { return []; } }, keep = q => { try { localStorage.setItem('sf.wins', JSON.stringify(q.slice(-20))); } catch (e) { /* no storage */ } };
   SF.scores = {
+    wait(w) { keep(waiting().filter(x => x.key !== w.key).concat(w.name ? [w] : [])); },
+    done(key) { keep(waiting().filter(x => x.key !== key)); },
+    async flush() { if (busy) return; busy = true; try { for (const w of waiting()) { try { await SF.scores.send(w.id, w.name, w.f, w.r); } catch (e) { if (e.status !== 400) break; } SF.scores.done(w.key); } } finally { busy = false; } },
     load() { if (!got || Date.now() - got.at > 60000) { const p = ask(); got = { at: Date.now(), p }; p.catch(() => { got = null; }); } return got.p; },
     /* the device number only serves to keep one entry per device; the service stores a scrambled form and never shows it */
     async send(id, name, f, r) { const d = await ask({ method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ id, name, f, r }) }); got = { at: Date.now(), p: Promise.resolve(d) }; try { localStorage.setItem('sf.entered', id); } catch (e) { /* no storage */ } return d; },
@@ -19,7 +24,7 @@
   /* a box that fills itself when it comes into view */
   SF.board = function (el) {
     const box = el('div', 'boardbox', 'Loading'); const fill = d => { box.textContent = ''; box.appendChild(d.top.length ? table(el, d.top) : el('p', '', 'Nobody has entered a victory yet. The first place is free.'));
-      let id = null; try { id = localStorage.getItem('sf.entered'); } catch (e) { /* no storage */ } if (!id) return; const b = el('button', 'drop', 'Remove my entry'); let sure = false; b.onclick = () => { if (!sure) { sure = true; b.textContent = 'Really remove it?'; return; } b.disabled = true; SF.scores.drop(id).then(fill, () => { b.disabled = false; sure = false; b.textContent = 'Did not work. Try again'; }); }; box.appendChild(b); };
+      let id = null; try { id = localStorage.getItem('sf.entered'); } catch (e) { /* no storage */ } if (!id) return; const b = el('button', 'drop', 'Remove my entries'); let sure = false; b.onclick = () => { if (!sure) { sure = true; b.textContent = 'Really remove them?'; return; } b.disabled = true; SF.scores.drop(id).then(fill, () => { b.disabled = false; sure = false; b.textContent = 'Did not work. Try again'; }); }; box.appendChild(b); };
     const go = () => SF.scores.load().then(fill, () => { box.textContent = 'The high scores cannot be reached right now.'; });
     if (typeof IntersectionObserver === 'undefined') go(); else { const o = new IntersectionObserver(L => { if (L.some(x => x.isIntersecting)) { o.disconnect(); go(); } }, { rootMargin: '300px' }); o.observe(box); } return box;
   };
@@ -47,16 +52,16 @@
     const { el, btn, r } = c, sc = SF.score(r), L = el('div', 'wl'), R = el('div', 'wr'), big = el('b', 'pts', '0'), bg = SF.pic(SF.SCENE[c.f]), cv = el('canvas', 'sky'), fl = el('canvas', 'flag'); bg.className = 'bg'; bg.loading = 'eager';
     L.append(fl, el('h1', '', 'Victory'), el('h2', '', 'The flats are yours'), el('p', 'sub', c.sub));
     const pts = el('div', 'total'); pts.append(big, el('span', '', 'points')); const dl = el('div', 'parts'); sc.parts.forEach(([n, v], i) => { if (n === 'Dragons slain' && !v) return; const d = el('div'); d.style.animationDelay = 0.7 + i * 0.16 + 's'; d.append(el('span', '', n), el('b', '', num(v))); dl.appendChild(d); }); { const d = el('div', 'mul'); d.style.animationDelay = '1.6s'; d.append(el('span', '', (LEVEL[r.diff] || '') + ', ' + ['one rival', 'two rivals', 'three rivals'][r.foes - 1]), el('b', '', '\u00d7 ' + sc.mul)); dl.appendChild(d); }
-    R.append(pts, dl); const box = el('div', 'enter'); R.appendChild(box); let name = c.name;
+    R.append(pts, dl); const box = el('div', 'enter'); R.appendChild(box); let name = c.name; const key = Date.now() + '-' + sc.total, hold = () => SF.scores.wait({ key, id: c.id, name, f: c.f, r });
     if (c.note) box.appendChild(el('p', 'dim', c.note));
     else {
-      const note = el('p', 'dim', 'Name, points and faction appear in the public high scores.'), send = btn('Enter high scores', 'send', async () => {
+      const note = el('p', 'dim', 'Goes into the public high scores with name, points and faction when you leave this screen. Clear the name to leave it out.'), send = btn('Enter high scores', 'send', async () => {
         if (!name) { note.textContent = 'Type your name first.'; note.className = 'err'; box.querySelector('input').focus(); return; } send.disabled = true; note.className = 'dim'; note.textContent = 'Sending';
-        try { const d = await SF.scores.send(c.id, name, c.f, r); if (!box.isConnected) return; box.textContent = ''; R.classList.add('done'); const m = el('p', 'rank', d.rank ? 'Place ' + d.rank + ' in the world' + (d.best > d.score ? ', with your best victory of ' + num(d.best) + ' points' : '') : 'Not among the best 100 this time'); const from = Math.max(0, Math.min((d.rank || 1) - 3, d.top.length - 5)), cut = table(el, d.top, d.rank); [...cut.rows].forEach((x, i) => { if (i && (i <= from || i > from + 5)) x.remove(); }); box.append(m, cut); }
+        try { const d = await SF.scores.send(c.id, name, c.f, r); SF.scores.done(key); if (!box.isConnected) return; box.textContent = ''; R.classList.add('done'); const m = el('p', 'rank', d.rank ? 'Place ' + d.rank + ' in the world' + (d.best > d.score ? '. Your best: ' + num(d.best) : '') : 'Not among the best this time'); const from = Math.max(0, Math.min((d.rank || 1) - 3, d.top.length - 5)), cut = table(el, d.top, d.rank); [...cut.rows].forEach((x, i) => { if (i && (i <= from || i > from + 5)) x.remove(); }); box.append(m, cut); }
         catch (e) { note.className = 'err'; note.textContent = 'The high scores cannot be reached right now. Try again in a moment.'; send.disabled = false; } });
-      box.append(SF.nameField(el, name, n => { name = n; c.setName(n); }), send, note);
+      box.append(SF.nameField(el, name, n => { name = n; c.setName(n); hold(); }), send, note); hold();
     }
-    const a = c.acts(); a.insertBefore(btn('Battle report', '', c.report), a.children[1] || null); R.appendChild(a); c.show('win', [L, R]); const s = document.getElementById('screen'); s.prepend(bg, cv); sky(cv, SF.OWNERS[c.o].light, c.pop);
+    const a = c.acts(); a.insertBefore(btn('Battle report', '', c.report), a.children[1] || null); a.addEventListener('click', () => SF.scores.flush()); R.appendChild(a); c.show('win', [L, R]); const s = document.getElementById('screen'); s.prepend(bg, cv); sky(cv, SF.OWNERS[c.o].light, c.pop);
     const t0 = performance.now(), quiet = calm(), fg = fl.getContext('2d'); (function tick(n) { if (!big.isConnected) return; const q = quiet ? 1 : Math.max(0, Math.min(1, (n - t0 - 900) / 1700)), k = 1 - Math.pow(1 - q, 3); big.textContent = num(Math.round(sc.total * k)); const w = fl.clientWidth, h = fl.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (fl.width !== Math.round(w * d)) { fl.width = Math.round(w * d); fl.height = Math.round(h * d); } fg.setTransform(d, 0, 0, d, 0, 0); fg.clearRect(0, 0, w, h); SF.flag(fg, c.f, c.o, w * 0.12, h - 2, h * 0.94, w * 0.82, (n - t0) / 1000); if (!quiet) requestAnimationFrame(tick); })(t0 + (quiet ? 9000 : 0));
   };
 })();

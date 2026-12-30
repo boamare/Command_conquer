@@ -1,11 +1,11 @@
-/* Saltfront - the global high scores: one JSON file in Vercel Blob, the best victory of every device, 100 places.
+/* Saltfront - the global high scores: one JSON file in Vercel Blob, up to ten victories of every device, 100 places.
    GET  -> {top: [{n, s, f, d, e, t, at}]}   name, score, faction, difficulty, opponents, seconds, day
    POST {id, name, f, r} -> {rank, best, score, top}   r: the figures SF.score works with
-   POST {id, gone: true} -> {top}   takes the device's own entry out
+   POST {id, gone: true} -> {top}   takes the device's own entries out
    The points are worked out here, and impossible figures are refused. The battle itself runs on the player's device, though,
    so somebody determined can still make up a plausible victory. */
 const { get, put, BlobPreconditionFailedError } = require('@vercel/blob'), crypto = require('crypto');
-require('../data.js'); const SF = globalThis.SF, FILE = 'scores.json', PLACES = 100, SHOWN = 50;
+require('../data.js'); const SF = globalThis.SF, FILE = 'scores.json', PLACES = 100, EACH = 10, SHOWN = 50;
 
 async function read() {
   const b = await get(FILE, { access: 'private', useCache: false }); if (!b || b.statusCode !== 200) return { list: [], tag: null };
@@ -33,9 +33,10 @@ module.exports = async (req, res) => {
     const n = SF.cleanName(m && m.name), r = m && m.r; if (!n || !m || !int(m.f, 0, 2) || typeof m.id !== 'string' || !/^[a-f0-9]{24}$/.test(m.id) || !sound(r)) return res.status(400).json({ error: 'figures' });
     const s = SF.score(r).total, id = hash(m.id), row = { id, n, s, f: m.f, d: r.diff, e: r.foes, t: r.sec, at: new Date().toISOString().slice(0, 10) };
     for (let i = 0; i < 5; i++) {
-      const { list, tag } = await read(), old = list.find(x => x.id === id), best = old && old.s >= s ? old : null, L = list.filter(x => x.id !== id); L.push(best ? Object.assign({}, best, { n }) : row); L.sort((a, b) => b.s - a.s || (a.at < b.at ? -1 : 1));
-      const rank = L.findIndex(x => x.id === id) + 1, top = L.slice(0, PLACES), out = { rank: rank <= PLACES ? rank : 0, best: best ? best.s : s, score: s, top: open(top) };
-      if (rank > PLACES || (best && best.n === n)) return res.status(200).json(out);
+      /* the same victory sent twice (a repeat after a lost answer) stays one entry; a device holds its best ten */
+      const { list, tag } = await read(), twin = list.find(x => x.id === id && x.s === s && x.t === r.sec && x.f === m.f), me = twin ? Object.assign({}, twin, { n }) : row, L = list.filter(x => x !== twin); L.push(me); L.sort((a, b) => b.s - a.s || (a.at < b.at ? -1 : 1));
+      let mine = 0; const top = L.filter(x => x.id !== id || ++mine <= EACH).slice(0, PLACES), rank = top.indexOf(me) + 1, out = { rank, best: L.find(x => x.id === id).s, score: s, top: open(top) };
+      if (!rank || (twin && twin.n === n)) return res.status(200).json(out);
       /* two victories at the same moment: whoever comes second reads again */
       try { await put(FILE, JSON.stringify(top), Object.assign({ access: 'private', contentType: 'application/json', addRandomSuffix: false, cacheControlMaxAge: 60 }, tag ? { allowOverwrite: true, ifMatch: tag } : { allowOverwrite: false })); return res.status(200).json(out); }
       catch (e) { if (!(e instanceof BlobPreconditionFailedError) && tag) throw e; if (i === 4) throw e; await new Promise(k => setTimeout(k, 80 + Math.random() * 250)); }

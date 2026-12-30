@@ -44,7 +44,7 @@
     const fac = sec('factions', 'Three factions'); SF.FACTIONS.forEach((f, i) => { const a = el('article', 'f' + i), t = el('div', 'tx'), dl = el('dl'), P = SF.POWER[i], st = el('div', 'stars'); for (const [k, v] of [['Strong', LORE[i][1]], ['Weak', LORE[i][2]], [P.name, P.info]]) dl.append(el('dt', '', k), el('dd', '', v));
       STARS[i].forEach(u => { const b = btn('', '', () => o.details(u)); b.append(SF.pic(u), el('span', '', U[u].name)); st.appendChild(b); }); t.append(el('h3', '', f.name), el('p', 'line', f.line), el('p', '', LORE[i][0]), dl, st); a.append(SF.pic(SCENE[i], f.name + ' base'), t); fac.appendChild(a); });
     const units = sec('units', 'Units and structures', el('p', '', 'Everything you can build, with its figures. Tap an entry to see what it is good against.'), SF.gallery(K, o.at, o.details));
-    const best = sec('scores', 'High scores', el('p', '', 'The best victories from around the world, one per device. Harder rivals, more of them, a quick win and few losses bring the most points.'), SF.board(el));
+    const best = sec('scores', 'High scores', el('p', '', 'The best victories from around the world, up to ten per device. Every victory counts, against the computer or online. Harder rivals, more of them, a quick win and few losses bring the most points.'), SF.board(el));
     const foot = el('footer'), fa = el('div', 'acts'); fa.append(btn('Play', 'go', o.play), btn('Play online', '', o.online)); foot.append(fa, el('p', 'dim', 'Version ' + SF.VERSION + '. Runs in the browser and as an Android app; both can play in the same online match.')); if (o.web) foot.appendChild(apk());
     return [hero, story, fac, units, best, foot];
   };
