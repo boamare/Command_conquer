@@ -34,7 +34,7 @@
     const { el, btn } = K, sec = (id, h, ...k) => { const s = el('section'); s.id = id; if (h) s.appendChild(el('h2', '', h)); s.append(...k); return s; }, go = id => () => document.getElementById(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     const hero = el('header', 'hero'), hin = el('div', 'in'), acts = el('div', 'acts'), more = el('div', 'more'), nav = el('nav'); const bg = SF.pic('title'); bg.loading = 'eager'; bg.className = 'bg';
     acts.appendChild(btn('Play', 'go', o.play)); if (o.resume) acts.appendChild(btn('Continue saved match', '', o.resume)); acts.appendChild(btn('Play online', '', o.online)); if (o.full) more.appendChild(o.full()); const apk = () => { const l = el('a', 'apk', 'Download for Android'); l.href = 'saltfront.apk'; l.download = 'saltfront.apk'; l.title = 'Android app (APK), version ' + SF.VERSION; return l; }; if (o.web) more.appendChild(apk());
-    [['Story', go('story')], ['Factions', go('factions')], ['Units', go('units')], ['How to play', o.help]].forEach(([n, f]) => nav.appendChild(btn(n, '', f)));
+    [['Story', go('story')], ['Factions', go('factions')], ['Units', go('units')], ['High scores', go('scores')], ['How to play', o.help]].forEach(([n, f]) => nav.appendChild(btn(n, '', f)));
     hin.append(el('h1', '', 'Saltfront'), el('p', 'lead', 'The sea is gone. What it left behind is worth fighting for. Raise a base, gather saltbloom and break every rival yard on the flats, alone or online with friends.'), acts, more); hero.append(bg, nav, hin);
     const story = sec('story', 'The tide went out and stayed out', ...[
       'Forty years ago the tide left the Long Shelf and did not return. Harbours found themselves a day\u2019s drive from the nearest water. Freighters settled onto the mud, leaned over and rusted where they lay. Once the last pools had dried, a white plain of salt was left, cracked into plates from one horizon to the other.',
@@ -44,8 +44,9 @@
     const fac = sec('factions', 'Three factions'); SF.FACTIONS.forEach((f, i) => { const a = el('article', 'f' + i), t = el('div', 'tx'), dl = el('dl'), P = SF.POWER[i], st = el('div', 'stars'); for (const [k, v] of [['Strong', LORE[i][1]], ['Weak', LORE[i][2]], [P.name, P.info]]) dl.append(el('dt', '', k), el('dd', '', v));
       STARS[i].forEach(u => { const b = btn('', '', () => o.details(u)); b.append(SF.pic(u), el('span', '', U[u].name)); st.appendChild(b); }); t.append(el('h3', '', f.name), el('p', 'line', f.line), el('p', '', LORE[i][0]), dl, st); a.append(SF.pic(SCENE[i], f.name + ' base'), t); fac.appendChild(a); });
     const units = sec('units', 'Units and structures', el('p', '', 'Everything you can build, with its figures. Tap an entry to see what it is good against.'), SF.gallery(K, o.at, o.details));
+    const best = sec('scores', 'High scores', el('p', '', 'The best victories from around the world, one per device. Harder rivals, more of them, a quick win and few losses bring the most points.'), SF.board(el));
     const foot = el('footer'), fa = el('div', 'acts'); fa.append(btn('Play', 'go', o.play), btn('Play online', '', o.online)); foot.append(fa, el('p', 'dim', 'Version ' + SF.VERSION + '. Runs in the browser and as an Android app; both can play in the same online match.')); if (o.web) foot.appendChild(apk());
-    return [hero, story, fac, units, foot];
+    return [hero, story, fac, units, best, foot];
   };
   SF.SCENE = SCENE;
 })();

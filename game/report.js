@@ -39,7 +39,7 @@
     }
 
     function units() {
-      const out = [], me = S.owners[owner]; if (S.owners.length > 1) { const p = el('div', 'seg'); S.owners.forEach(o => p.appendChild(btn(SF.OWNERS[o.id].name + (o.id === S.me ? ' (you)' : ''), o.id === owner ? 'on' : '', () => { owner = o.id; draw(); }))); out.push(p); }
+      const out = [], me = S.owners[owner]; if (S.owners.length > 1) { const p = el('div', 'seg'); S.owners.forEach(o => p.appendChild(btn(c.tag(o.id) + (o.id === S.me ? ' (you)' : ''), o.id === owner ? 'on' : '', () => { owner = o.id; draw(); }))); out.push(p); }
       const L = Object.entries(me.stat.by).filter(([k, v]) => k === 'power' ? v.d > 0 : U[k] ? !(U[k].cargo || U[k].founds) || v.k : B[k] && B[k].turret).sort((a, b) => b[1].d - a[1].d || b[1].b - a[1].b), mx = Math.max(1, ...L.map(([, v]) => v.d)), t = el('table', 'rec'), h = el('tr'); ['', 'Damage dealt, in salt', 'Destroyed', 'Built', 'Lost'].forEach(x => h.appendChild(el('th', '', x))); t.appendChild(h);
       for (const [k, v] of L) { const r = el('tr'), a = el('td'), d = el('td', 'dmg'), w = el('span'), i = el('i'), pw = k === 'power'; if (!pw) a.appendChild(c.icon(k)); a.appendChild(el('b', '', pw ? SF.POWER[me.f].name : (U[k] || B[k]).name)); i.style.width = Math.max(v.d ? 2 : 0, v.d / mx * 100) + '%'; w.appendChild(i); d.append(w, el('b', '', fmt(v.d))); r.append(a, d, el('td', '', fmt(v.k)), el('td', '', pw ? '' : fmt(v.b)), el('td', '', pw ? '' : fmt(v.l))); t.appendChild(r); }
       out.push(L.length ? t : el('p', '', 'No fighting units were built.')); return out;

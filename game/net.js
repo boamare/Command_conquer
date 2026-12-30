@@ -66,7 +66,7 @@
   /* ---- room: lobby first, then the match itself ---- */
   SF.Room = class {
     constructor(code, on) { /* on.change() lobby changed, on.start(config) match begins */
-      Object.assign(this, { code, on, id: hex(rnd(6)), state: 'connecting', relays: [], peers: new Map(), direct: new Map(), seen: new Set(), list: [], host: null, opt: null, note: '', q: Promise.resolve(), p: Promise.resolve(), born: 0, closed: false, fac: 0, seenAt: Date.now(), polled: Date.now() });
+      Object.assign(this, { code, on, id: hex(rnd(6)), state: 'connecting', relays: [], peers: new Map(), direct: new Map(), seen: new Set(), list: [], host: null, opt: null, note: '', q: Promise.resolve(), p: Promise.resolve(), born: 0, closed: false, fac: 0, name: '', seenAt: Date.now(), polled: Date.now() });
       this.init().catch(() => { this.state = 'failed'; this.note = 'This device cannot open a secure connection.'; this.on.change(); });
     }
     async init() {
@@ -88,17 +88,18 @@
       if (m.t === 'rtc') { if (m.to === this.id && typeof m.from === 'string' && (this.peers.has(m.from) || this.go && this.go.list.includes(m.from))) { const d = this.link(m.from); if (d) d.hear(m).catch(() => {}); } return; }
       if (m.t === 'hi' && typeof m.id === 'string' && m.id !== this.id) {
         if (this.state === 'play') { if (this.isHost && !this.over) this.send(this.go.list.includes(m.id) ? this.go : { t: 'busy' }); return; }
-        const fresh = !this.peers.has(m.id); this.peers.set(m.id, { at: Date.now(), v: m.v, f: fid(m.f) }); if (m.host) { if (this.isHost && this.id < m.id) return; this.host = m.id; this.list = Array.isArray(m.list) ? m.list.slice(0, MAX) : []; this.opt = m.opt; } if (this.isHost) this.members(); if (fresh) this.hello(); this.on.change();
+        const fresh = !this.peers.has(m.id); this.peers.set(m.id, { at: Date.now(), v: m.v, f: fid(m.f), n: SF.cleanName(m.n) }); if (m.host) { if (this.isHost && this.id < m.id) return; this.host = m.id; this.list = Array.isArray(m.list) ? m.list.slice(0, MAX) : []; this.opt = m.opt; } if (this.isHost) this.members(); if (fresh) this.hello(); this.on.change();
       } else if (m.t === 'bye' && this.state !== 'play') { this.peers.delete(m.id); if (this.host === m.id) { this.host = null; this.list = []; this.born = Date.now(); } if (this.isHost) this.members(); this.on.change(); }
       else if (m.t === 'busy' && this.state === 'lobby' && !this.isHost) { this.busy = Date.now(); this.on.change(); }
       else if (m.t === 'go' && this.state === 'lobby' && Array.isArray(m.list) && m.list.includes(this.id) && m.v === SF.VERSION) this.begin(m);
       else if (this.state === 'play' && m.g === this.go.g) this.match(m);
     }
-    hello() { this.send({ t: 'hi', id: this.id, v: SF.VERSION, f: this.fac, host: this.isHost, list: this.isHost ? this.list : undefined, opt: this.isHost ? this.opt : undefined }); }
+    hello() { this.send({ t: 'hi', id: this.id, v: SF.VERSION, f: this.fac, n: this.name, host: this.isHost, list: this.isHost ? this.list : undefined, opt: this.isHost ? this.opt : undefined }); }
     members() { const ok = id => id === this.id || (this.peers.has(id) && this.peers.get(id).v === SF.VERSION); this.list = this.list.filter(ok); if (!this.list.includes(this.id)) this.list.unshift(this.id); for (const id of this.peers.keys()) if (ok(id) && !this.list.includes(id) && this.list.length < MAX) this.list.push(id); }
     get mismatch() { for (const p of this.peers.values()) if (p.v !== SF.VERSION) return true; return false; }
     setFac(f) { this.fac = fid(f); this.hello(); }
     facOf(id) { return id === this.id ? this.fac : this.peers.has(id) ? this.peers.get(id).f : 0; }
+    nameOf(id) { return id === this.id ? this.name : this.peers.has(id) ? this.peers.get(id).n : ''; }
     setOpt(o) { this.opt = o; if (this.isHost) this.hello(); }
     poll() {
       const n = Date.now(), gap = n - this.polled; this.polled = n; if (this.online && gap < 5000) this.seenAt = n;
@@ -107,11 +108,11 @@
       else if (this.state === 'play') this.watch(n);
       const ids = this.state === 'play' ? this.go.list : this.state === 'lobby' ? [...this.peers.keys()].filter(id => this.peers.get(id).v === SF.VERSION) : []; for (const id of ids) if (id !== this.id) { const d = this.link(id); if (d) d.poll(n); } for (const id of [...this.direct.keys()]) if (!ids.includes(id)) this.unlink(id);
     }
-    start() { if (!this.isHost || this.list.length < 2) return; const go = { t: 'go', v: SF.VERSION, g: hex(rnd(6)), seed: (rnd(4).reduce((a, b) => a * 256 + b, 0) >>> 1), list: this.list.slice(), f: this.list.map(id => this.facOf(id)), opt: this.opt }; this.send(go); this.begin(go); }
+    start() { if (!this.isHost || this.list.length < 2) return; const go = { t: 'go', v: SF.VERSION, g: hex(rnd(6)), seed: (rnd(4).reduce((a, b) => a * 256 + b, 0) >>> 1), list: this.list.slice(), f: this.list.map(id => this.facOf(id)), n: this.list.map(id => this.nameOf(id)), opt: this.opt }; this.send(go); this.begin(go); }
 
     /* ---- lockstep ---- */
     begin(go) {
-      const o = go.opt || {}, H = go.list.length; if (H < 2 || H > MAX) return; this.go = go; this.state = 'play'; this.me = go.list.indexOf(this.id); this.turns = go.list.map(() => { const a = []; for (let i = 0; i < DELAY; i++) a[i] = []; return a; }); this.quit = go.list.map(() => Infinity); this.drops = {}; this.hashes = {}; this.theirs = go.list.map(() => ({})); this.out = []; this.turn = 0; this.acc = 0; this.rate = 1; this.pos = 0; this.posAt = Date.now(); this.D = DELAY; this.moved = this.calm = Date.now(); this.ats = go.list.map(() => 0); this.lag = go.list.map(() => null); this.told = go.list.map(() => null); this.near = go.list.map(() => []); this.tight = go.list.map(() => null); this.stall = 0; this.lost = null; this.over = false; this.seenAt = Date.now();
+      const o = go.opt || {}, H = go.list.length; if (H < 2 || H > MAX) return; this.go = go; this.names = go.list.map((_, i) => SF.cleanName((go.n || [])[i])); this.state = 'play'; this.me = go.list.indexOf(this.id); this.turns = go.list.map(() => { const a = []; for (let i = 0; i < DELAY; i++) a[i] = []; return a; }); this.quit = go.list.map(() => Infinity); this.drops = {}; this.hashes = {}; this.theirs = go.list.map(() => ({})); this.out = []; this.turn = 0; this.acc = 0; this.rate = 1; this.pos = 0; this.posAt = Date.now(); this.D = DELAY; this.moved = this.calm = Date.now(); this.ats = go.list.map(() => 0); this.lag = go.list.map(() => null); this.told = go.list.map(() => null); this.near = go.list.map(() => []); this.tight = go.list.map(() => null); this.stall = 0; this.lost = null; this.over = false; this.seenAt = Date.now();
       this.on.start({ factions: go.list.map((_, i) => fid((go.f || [])[i])), size: SF.SIZES[o.size] || 64, seed: go.seed >>> 0, humans: H, me: this.me, enemies: Math.max(0, Math.min(MAX - H, o.enemies | 0)), diff: SF.DIFF[o.diff] ? o.diff : 'easy', credits: [2500, 4000, 8000].includes(o.credits) ? o.credits : 4000, land: [0, 1, 2, 3].includes(o.land) ? o.land : -1, dragon: o.dragon === true });
     }
     push(c) { if (this.out.length < 40) this.out.push(JSON.parse(JSON.stringify(c))); }

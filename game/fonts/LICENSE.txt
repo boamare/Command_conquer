@@ -1,3 +1,6 @@
+dirt.woff2: Rubik Dirt, Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered), reduced to the letters used here. Same licence as below.
+stencil.woff2: Big Shoulders Stencil.
+
 Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

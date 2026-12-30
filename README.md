@@ -52,6 +52,17 @@ no passage is ever closed. `f` marks the burning ones; those flames are only dra
 The dragon is a match option (`dragon`, off by default; online the host decides). It lives in `S.wild` with its own rules in `Sim.stepDragon`; numbers are in
 `SF.U.dragon` and `SF.DRAGON`, and its armour is the column `scale` in `SF.MUL`. Its fires are in `S.fires` and hurt everything on the ground.
 
+## Names, victory and high scores
+A player's name is kept on the device, travels with the lobby messages (`SF.cleanName` filters whatever arrives) and stands in lobby, messages and report.
+`SF.score` in `game/data.js` turns the figures of a victory into points. `game/score.js` draws the victory screen and the list.
+
+`game/api/scores.js` is the only server code: a Vercel function that keeps the best 100 victories, one per device, in a single private file in Vercel Blob
+(store `saltfront-scores`, access through the environment variable `BLOB_READ_WRITE_TOKEN` that Vercel sets). It works the points out itself and refuses
+impossible figures, but the battle runs on the player's device, so a determined cheat can still invent a plausible victory. To remove an entry, edit or delete
+`scores.json` in the store. The app calls the same service through https://saltfront.world.
+
+The small map only shows while the player owns the structure with the role `loft` (Signal Loft, Watchtower, Skywatch).
+
 ## Website
 `game/` is also the website, https://saltfront.world/ (also https://saltfront.vercel.app/; Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
@@ -79,6 +90,7 @@ instead of stopping. The match menu shows the kind of connection and its delay. 
 - `tests/balance.js` - win rates between factions, for tuning.
 - `tests/ui.test.js` - touch-input run of the real page (needs Playwright; `FAC=0|1|2` picks the faction).
 - `tests/guide.test.js` - unit guide, badges, goldbloom and treasure in the real page.
+- `tests/scores.test.js` - high-score service against a make-believe store, small map, victory screen and list in the real page.
 - `tests/home.test.js` - title page, gallery, touch scrolling, full screen and wildlife in the real page.
 - `tests/more.test.js` - landscapes, special powers, upgrades, announcer and report in the real page.
 - `tests/net.test.js`, `tests/online.test.js`, `tests/web.test.js` - online play and the website against a local relay; run `npm install` in `tests/` first.

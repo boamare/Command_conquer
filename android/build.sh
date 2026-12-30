@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"; ROOT=$(cd .. && pwd); OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 KEY=${SALTFRONT_KEYSTORE:-$HOME/.saltfront/debug.keystore}; PASS=${SALTFRONT_KEYPASS:-android}
-mkdir -p "$OUT/classes" "$OUT/assets" "$ROOT/dist"; cp -r "$ROOT/game" "$OUT/assets/game"; rm -f "$OUT/assets/game/saltfront.apk" "$OUT/assets/game/vercel.json" # website only
+mkdir -p "$OUT/classes" "$OUT/assets" "$ROOT/dist"; cp -r "$ROOT/game" "$OUT/assets/game"; rm -rf "$OUT/assets/game/api" "$OUT/assets/game/package.json" "$OUT/assets/game/saltfront.apk" "$OUT/assets/game/vercel.json" # website only
 if [ ! -f "$KEY" ]; then mkdir -p "$(dirname "$KEY")"; keytool -genkeypair -keystore "$KEY" -storepass "$PASS" -keypass "$PASS" -alias saltfront -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Saltfront Debug"; fi
 javac -nowarn -source 8 -target 8 -bootclasspath "$JAR" -d "$OUT/classes" $(find src -name '*.java')
 (cd "$OUT/classes" && dalvik-exchange --dex --min-sdk-version=24 --output="$OUT/classes.dex" .)

@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '2.0'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.1'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -47,11 +47,13 @@ SF.B = {
   smelter:  { f: 1, role: 'press',    name: 'Smelter',     w: 3, h: 2, hp: 1050, cost: 1400, time: 13, power: -35, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Hauler.' },
   barrack:  { f: 1, role: 'muster',   name: 'Barrack',     w: 2, h: 2, hp: 900,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   forge:    { f: 1, role: 'dock',     name: 'Forge',       w: 3, h: 3, hp: 1350, cost: 1400, time: 15, power: -40, sight: 5,  need: ['press'], info: 'Builds tanks and the Wasp.' },
-  watch:    { f: 1, role: 'loft',     name: 'Watchtower',  w: 2, h: 2, hp: 750,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Leviathan, Wasp and Slag Gun.' },
+  watch:    { f: 1, role: 'loft',     name: 'Watchtower',  w: 2, h: 2, hp: 750,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Leviathan, Wasp, Slag Gun and Tesla Coil.' },
   grinder:  { f: 1, role: 'thorn',    name: 'Grinder',     w: 1, h: 1, hp: 650,  cost: 450,  time: 7,  power: -10, sight: 7,  need: ['muster'], turret: true,
               wpn: { kind: 'bullet', dmg: 17, cd: 0.3, range: 5, air: true }, info: 'Four-barrelled drum. Fierce, but short in reach.' },
   slag:     { f: 1, role: 'lance',    name: 'Slag Gun',    w: 1, h: 1, hp: 850,  cost: 1100, time: 13, power: -30, sight: 8,  need: ['loft'], turret: true,
               wpn: { kind: 'shell', dmg: 100, cd: 2.2, range: 6.5, splash: 0.9 }, info: 'Armoured cannon. Needs no steady power, cannot hit aircraft.' },
+  coil:     { f: 1, role: 'coil',     name: 'Tesla Coil',  w: 1, h: 1, hp: 700,  cost: 1200, time: 13, power: -55, sight: 8,  need: ['loft'], turret: true, grid: true,
+              wpn: { kind: 'arc', dmg: 68, cd: 1.9, range: 6.5, air: true, chain: 3, hop: 2.4, fade: 0.65 }, info: 'Its lightning leaps on to three more targets nearby, aircraft too. Shuts down when power is short.' },
   /* Drift Guild */
   haven:    { f: 2, role: 'anchor',   name: 'Aerodrome',       w: 3, h: 3, hp: 2400, cost: 0,    time: 1,  power: 30,  sight: 9,  info: 'Your headquarters. Without it you cannot raise new structures.' },
   sailmill: { f: 2, role: 'windmast', name: 'Solar Array', w: 2, h: 2, hp: 550, cost: 230,  time: 5,  power: 64,  sight: 5,  info: 'Solar panels. Supplies 64 power.' },
@@ -221,7 +223,7 @@ SF.WILD = {
   trapper:  { name: 'Trapper', hp: 260, speed: 1.1, run: 1.6, r: 0.21, sight: 9, bounty: 300,
               wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' },
   /* only in matches that switch it on; Sim.stepDragon says what it does */
-  dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 3000, fly: true, armor: 'scale',
+  dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 10000, fly: true, armor: 'scale',
               wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 3,000 salt.' }
 };
 /* flee: shares of its health at which it breaks off and flies far away. first: seconds until a dragon arrives; again: until another comes after one was shot down; both [least, most].
@@ -264,3 +266,12 @@ SF.DIFF = {
   hard:   { label: 'Severe', income: 1.35, first: 200, wave: 10, think: 1,   maxWave: 45, army: 58 }
 };
 SF.SIZES = { small: 48, medium: 64, large: 80 };
+/* a player's name: letters, digits and a few signs, 16 at most. Also applied to whatever arrives from other devices. */
+SF.cleanName = s => [...String(s === undefined || s === null ? '' : s).slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim();
+/* Points for a victory. The page shows them, the website's high-score service (game/api/scores.js) works them out again from the same figures.
+   r: {diff, foes, sec, kills, razed, lost, dragons}; diff 'human' = online match. */
+SF.SCORE = { easy: 1, normal: 1.6, hard: 2.4, human: 2 };
+SF.score = r => {
+  const p = [['Victory', 3000], ['Destruction', Math.min(12000, r.kills * 25 + r.razed * 80)], ['Speed', Math.max(0, Math.round(6000 - r.sec * 2.5))], ['Few losses', Math.max(0, 2000 - r.lost * 25)], ['Dragons slain', Math.min(3, r.dragons) * 2000]];
+  const mul = Math.round(SF.SCORE[r.diff] * (1 + 0.5 * (r.foes - 1)) * 10) / 10; return { parts: p, mul, total: Math.round(p.reduce((s, x) => s + x[1], 0) * mul) };
+};

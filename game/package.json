@@ -1,0 +1,8 @@
+{
+  "name": "saltfront-site",
+  "private": true,
+  "description": "Only for the website's high-score service in api/. The game itself has no dependencies.",
+  "dependencies": {
+    "@vercel/blob": "3.0.1"
+  }
+}
