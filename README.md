@@ -55,7 +55,7 @@ The dragon is a match option (`dragon`, off by default; online the host decides)
 ## New maps and spies
 `SF.wildMap` in `game/map.js` draws a new map from every seed: one of nine shapes (`SHAPE`), one of six symmetries (`TURN`), its own places for bases,
 saltbloom, goldbloom, hills, ruins and treasure, and a name. Symmetry keeps it fair. Maps that cut somebody off, leave no room for a base or lack
-goldbloom are drawn again. `SF.makeMap` still makes the familiar maps of the four landscapes (Layout: Familiar).
+goldbloom are drawn again. `SF.makeMap` still makes the familiar maps of the four landscapes (New map switched off).
 
 Each faction has one spy (`spy: true` in `SF.U`, rules in `SF.SPY`). It enters an enemy structure (`stepSneak`), works inside (`stepInside`) and turns it
 (`take`), unless armed crews of the owner stand beside it. `Sim.loot` lets a captured factory build the fighting units of its faction.
