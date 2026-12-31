@@ -18,7 +18,8 @@
   function resize() { W = innerWidth; H = innerHeight; dpr = Math.min(maxDpr, devicePixelRatio || 1); if (opt.fx !== 'full') dpr = Math.min(dpr, Math.max(0.75, Math.sqrt(3.3e6 / (W * H)))); /* huge windows */ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const m = mini.clientWidth || 172; const ms = Math.round(m * Math.min(2, devicePixelRatio || 1)); if (mini.width !== ms || mini.height !== ms) mini.width = mini.height = ms; clampCam(); }
   function clampCam() { cam.z = Math.max(Math.max(24, W / 48), Math.min(110, cam.z)); if (!S) return; const mx = Math.min(S.N / 2, W / 2 / cam.z - 2), my = Math.min(S.N / 2, H / 2 / cam.z - 5); cam.x = Math.max(mx, Math.min(S.N - mx, cam.x)); cam.y = Math.max(my, Math.min(S.N - my, cam.y)); }
 
-  const web = location.protocol.startsWith('http'), site = web ? location.origin + location.pathname : SF.SITE, canFull = web && !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  const web = location.protocol.startsWith('http'), site = web ? location.origin + location.pathname : SF.SITE, root = document.documentElement, fullNow = () => document.fullscreenElement || document.webkitFullscreenElement, askFull = root.requestFullscreen || root.webkitRequestFullscreen, /* older Safari knows only the names with webkit */
+    canFull = web && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!askFull, alone = matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || navigator.standalone === true;
   let myName = SF.cleanName(store.get('name', '')), names = [], radar = null; const setName = n => { myName = n; store.set('name', n); if (room) { room.name = n; room.hello(); } }, pid = () => { let v = store.get('pid', ''); if (!/^[a-f0-9]{24}$/.test(v)) { v = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join(''); store.set('pid', v); } return v; };
   let rep = null, free = false, fast = 4, jump = -1, follow = true, hot = [], eye = null, flare = 0; /* rep: the replay on screen; free: everything is visible; jump: tick a replay is hurrying to */
   let room = null, net = null, fell = false; /* room: online lobby or match; net: the room while its match is on screen */
@@ -69,7 +70,7 @@
   /* title page: story, factions, gallery. The battle behind it rests while it is covered. */
   const seen = { f: opt.fac, g: '' }; let cover = false, homeY = 0;
   function screenTitle(y) {
-    const sv = store.get('save'); show('home', SF.home({ el, btn, badgeEl }, { play: setup, online: () => online(), replays: store.get('reps', []).length ? replays : null, help: () => help(() => screenTitle()), details: ty => { homeY = $('#screen').scrollTop; details(ty, () => screenTitle(homeY)); }, web, full: canFull && fullBtn, fx: fxBtn, at: seen,
+    const sv = store.get('save'); show('home', SF.home({ el, btn, badgeEl }, { play: setup, online: () => online(), replays: store.get('reps', []).length ? replays : null, help: () => help(() => screenTitle()), details: ty => { homeY = $('#screen').scrollTop; details(ty, () => screenTitle(homeY)); }, web, full: web && (canFull || !alone) && fullBtn, fx: fxBtn, at: seen,
       resume: sv && (() => { try { begin(new SF.Sim({ save: sv })); hide(); } catch (e) { store.del('save'); title(); } }) })); cover = true; if (typeof y === 'number') $('#screen').scrollTop = y;
   }
   function setup() {
@@ -77,9 +78,11 @@
     const me = el('div', 'me'); me.append(el('h2', '', 'New match'), facRow(), SF.nameField(el, myName, setName)); show('title setup', [me, rules('enemies'), a]);
   }
   /* full screen, in the browser only: the app always fills the screen. Escape should open the menu, so the page asks to receive it. */
-  function goFull() { if (document.fullscreenElement) { document.exitFullscreen(); return; } document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }, () => toast('The browser refused full screen', true)); }
-  const fullText = () => document.fullscreenElement ? 'Leave full screen' : 'Full screen', fullBtn = () => { const b = btn(fullText(), 'full', goFull); return b; };
-  document.addEventListener('fullscreenchange', () => { document.querySelectorAll('.full').forEach(b => { b.textContent = fullText(); }); $('#fullBtn').setAttribute('aria-label', fullText()); $('#fullBtn').classList.toggle('on', !!document.fullscreenElement); resize(); });
+  /* no full screen in this browser (every one on an iPhone, and pages inside other apps): say what helps instead of hiding the button */
+  const noFull = () => { const a = el('div', 'acts'); a.append(btn('Back', 'go', () => screenTitle())); show('', [el('h2', '', 'Full screen'), el('p', '', 'This browser does not let a page fill the whole screen.'), el('p', '', 'On an iPhone or iPad: tap Share, then Add to Home Screen. Saltfront then opens from its own icon without the browser around it.'), el('p', '', 'If you opened the page inside another app, open saltfront.world in Chrome, Safari or Firefox itself.'), a]); };
+  function goFull() { if (fullNow()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; } Promise.resolve(askFull.call(root, { navigationUI: 'hide' })).then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }, () => toast('The browser refused full screen', true)); }
+  const fullText = () => fullNow() ? 'Leave full screen' : 'Full screen', fullBtn = () => { const b = btn(fullText(), 'full', canFull ? goFull : noFull); return b; };
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { document.querySelectorAll('.full').forEach(b => { b.textContent = fullText(); }); $('#fullBtn').setAttribute('aria-label', fullText()); $('#fullBtn').classList.toggle('on', !!fullNow()); resize(); });
   /* ---------- online ---------- */
   function online(err) {
     leaveRoom(); const f = document.createElement('input'), a = el('div', 'acts'); f.maxLength = 24; f.placeholder = 'Shared code'; f.autocomplete = 'off'; f.setAttribute('aria-label', 'Shared code'); f.value = store.get('code', '') || ''; f.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') join(f.value); };
@@ -497,5 +500,6 @@
   function invited() { let c = ''; try { c = SF.cleanCode(decodeURIComponent(location.hash.slice(1))); } catch (e) { /* malformed link */ } if (!location.hash) return; history.replaceState(null, '', location.pathname + location.search); if (c.length >= 4 && !net && (demo || !S)) join(c); }
   addEventListener('hashchange', invited);
   SF.dbg = { get S() { return S; }, cam, X, Y, get sel() { return sel; }, get dpr() { return dpr; }, get fx() { return { level, low, parts: parts.length }; }, get place() { return place; }, get net() { return net; }, get room() { return room; }, get paused() { return paused; }, get cover() { return cover; }, get rep() { return rep; }, get jump() { return jump; } };
+  if (web) { const l = el('link'); l.rel = 'manifest'; l.href = 'app.webmanifest'; document.head.appendChild(l); }
   setFx(Math.max(0, store.get('level', 0) - 1) | 0); /* begins near what this device managed last time */ show('title', [el('h1', '', 'Saltfront'), el('p', '', 'Loading')]); SF.loadArt([opt.fac, (opt.fac + 1) % 3]).then(() => { title(); invited(); requestAnimationFrame(frame); SF.loadArt().catch(e => console.error(e)); }, e => { show('title', [el('h1', '', 'Saltfront'), el('p', '', 'Some game files could not be loaded. ' + (web ? 'Check your connection and reload the page.' : 'Please reinstall the app.') + '')]); console.error(e); });
 })();
