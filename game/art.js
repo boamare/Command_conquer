@@ -9,7 +9,7 @@
   SF.loadArt = function (fs) { const L = []; for (const n in SF.SHEETS) { const q = n.replace(/_t$/, ''), d = SF.B[q] || SF.U[q]; if (d && fs && !fs.includes(d.f)) continue; for (const s of SF.SHEETS[n].mask ? ['', '.m'] : ['']) L.push(fetch1(n + s, 3)); } return Promise.all(L); };
   /* one tinted sheet per owner; 'shade' is a flat silhouette, 'char' a burnt-out wreck */
   function sheet(n, o) {
-    const k = n + '|' + o; if (sheets[k]) return sheets[k]; const b = img[n], m = SF.SHEETS[n]; if (!b || (m.mask && !img[n + '.m'])) return null; /* still loading */ if (!m.mask && o !== 'char') return sheets[k] = b; const c = mk(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0);
+    const k = n + '|' + o; if (sheets[k]) return sheets[k]; const b = img[n], m = SF.SHEETS[n]; if (!b || (m.mask && !img[n + '.m'])) return null; /* still loading */ if (!m.mask && o !== 'char') { /* a canvas stays decoded, a picture may be thrown out and decoded again in mid-battle */ const p = mk(b.width, b.height); p.getContext('2d').drawImage(b, 0, 0); return sheets[k] = p; } const c = mk(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0);
     if (o === 'shade') { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#261e2e'; g.fillRect(0, 0, c.width, c.height); return sheets[k] = c; }
     g.globalCompositeOperation = 'multiply'; if (o === 'char') { g.fillStyle = '#4a4040'; g.fillRect(0, 0, c.width, c.height); } else { const q = mk(b.width, b.height), h = q.getContext('2d'); h.drawImage(img[n + '.m'], 0, 0); h.globalCompositeOperation = 'source-in'; h.fillStyle = SF.OWNERS[o].paint; h.fillRect(0, 0, c.width, c.height); g.drawImage(q, 0, 0); }
     g.globalCompositeOperation = 'destination-in'; g.drawImage(b, 0, 0); return sheets[k] = c;
