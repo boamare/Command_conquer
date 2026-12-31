@@ -12,11 +12,11 @@
     const key = o => { const s = el('span', 'key'), i = el('i'); i.style.background = COL[o.id]; s.append(i, c.who(o.id) + (o.id === S.me ? ', you' : '')); return s; };
 
     function overview() {
-      const t = el('table'), h = el('tr'); ['', 'Units destroyed', 'Structures razed', 'Lost', 'Salt gathered'].forEach(x => h.appendChild(el('th', '', x))); t.appendChild(h);
+      const t = el('table'), h = el('tr'); ['', 'Units destroyed', 'Structures razed or taken', 'Lost', 'Salt gathered'].forEach(x => h.appendChild(el('th', '', x))); t.appendChild(h);
       for (const o of S.owners) { const r = el('tr'), d = el('td'); d.appendChild(key(o)); r.appendChild(d); for (const v of [o.stat.kills, o.stat.razed, o.stat.lost, o.stat.salt]) r.appendChild(el('td', '', fmt(v))); t.appendChild(r); }
       const me = S.owners[S.me].stat, best = Object.entries(me.by).filter(([k, v]) => k !== 'power' && v.d > 0).sort((a, b) => b[1].d - a[1].d)[0], L = [];
       const tile = (n, v, more) => { const d = el('div'); d.append(el('span', '', n), el('b', '', v)); if (more) d.appendChild(el('span', '', more)); L.push(d); };
-      tile('Match length', c.length, SF.LANDS[S.land].name); if (best) tile('Most effective', (U[best[0]] || B[best[0]]).name, fmt(best[1].d) + ' salt of damage'); const hero = S.units.filter(u => u.o === S.me && u.kills).sort((a, b) => b.kills - a.kills)[0]; if (hero) tile('Best survivor', U[hero.type].name, SF.RANKS[hero.rank].name + ', ' + hero.kills + ' points'); tile('Treasure chests', String(me.chests || 0), 'Special power uses: ' + (me.powers || 0));
+      tile('Match length', c.length, (S.title ? S.title + ', ' : '') + SF.LANDS[S.land].name); if (best) tile('Most effective', (U[best[0]] || B[best[0]]).name, fmt(best[1].d) + ' salt of damage'); const hero = S.units.filter(u => u.o === S.me && u.kills).sort((a, b) => b.kills - a.kills)[0]; if (hero) tile('Best survivor', U[hero.type].name, SF.RANKS[hero.rank].name + ', ' + hero.kills + ' points'); tile('Treasure chests', String(me.chests || 0), 'Special power uses: ' + (me.powers || 0));
       const g = el('div', 'tiles'); L.forEach(x => g.appendChild(x)); return [g, t];
     }
 

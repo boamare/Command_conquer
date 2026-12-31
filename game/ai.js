@@ -30,7 +30,7 @@
     if (o.ready) { const op = B[o.ready].role === 'press' && outpost(S, o), p = (op && spot(S, o, o.ready, [op.cx, op.cy])) || spot(S, o, o.ready); if (op && (!p || M.hyp(p[0] - op.cx, p[1] - op.cy) > 11)) (ai.skip = ai.skip || []).push(op.id); if (p) S.place(id, p[0], p[1]); else S.cancel(id, o.ready); }
     const fnd = S.units.find(u => u.o === id && U[u.type].founds); if (fnd && fnd.ord.k === 'idle') { const p = site(S, o); if (p) S.found(fnd, p[0], p[1]); }
     const pw = S.power(id), mine = S.units.filter(u => u.o === id), rakers = mine.filter(u => U[u.type].cargo).length + o.q.v.filter(q => U[q.t].cargo).length, easy = S.diff === 'easy', hard = S.diff === 'hard';
-    const army = mine.filter(u => !U[u.type].cargo && !U[u.type].founds), cap = Math.min(D.army, 8 + sec / (easy ? 32 : hard ? 9 : 16));
+    const army = mine.filter(u => !U[u.type].cargo && !U[u.type].founds && !U[u.type].spy), cap = Math.min(D.army, 8 + sec / (easy ? 32 : hard ? 9 : 16));
     /* army size counts heads and value half and half, so neither many light units nor few heavy ones are favoured */
     const pts = u => 0.5 + U[u.type].cost / 860, worth = L => L.reduce((s, u) => s + pts(u), 0), force = worth(army);
     let want = null, save = false;
@@ -50,6 +50,12 @@
     else if (n('dock') && o.q.v.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('v'); if (t && o.credits >= hold + U[t].cost) S.enqueue(id, t); }
     const keen = !n('dock') || force < 6 || S.rand() < (SF.FACTIONS[o.f].foot || 1);
     if (keen && n('muster') && o.q.i.length < 2 && force < cap && mine.length < SF.UNIT_CAP - 6) { const t = choose('i'); if (t && o.credits >= hold + U[t].cost && mine.length < SF.UNIT_CAP - 12) S.enqueue(id, t); }
+    /* now and then a spy goes for a structure that nobody watches */
+    if (!easy && sec > 540 && n('muster') && n('loft')) {
+      const ty = SF.kind(o.f, 'spy') || Object.keys(U).find(t => U[t].spy && U[t].f === o.f), spy = mine.find(u => u.type === ty);
+      if (!spy && S.tick > (ai.spy || 0) && !o.q.i.some(q => q.t === ty) && o.credits >= hold + U[ty].cost && !S.enqueue(id, ty)) ai.spy = S.tick + (hard ? 150 : 240) * TK;
+      if (spy && spy.ord.k === 'idle') { let best = null, bs = 1e9; for (const b of S.blds) { if (b.o === id || b.inf || B[b.type].turret) continue; let s = S.rand() * 5 + (({ dock: 0, press: 0.5, loft: 1, muster: 1 })[B[b.type].role] || 3); for (const e of S.units) if (e.o === b.o && U[e.type].wpn && M.hyp(e.x - b.cx, e.y - b.cy) < 4) s += 1; for (const e of S.blds) if (e.o === b.o && B[e.type].wpn && M.hyp(e.cx - b.cx, e.cy - b.cy) < 4.5) s += 2.5; if (s < bs) { bs = s; best = b; } } if (best) S.order([spy], 'attack', 0, 0, best.id); }
+    }
     /* spare salt goes into higher levels, the special power into a fight */
     if (!easy && sec > 420 && o.credits > hold + 2600 && !S.blds.some(b => b.o === id && b.up)) { const L = S.blds.filter(b => b.o === id && (b.lv || 0) < (hard ? 2 : 1)), rk = b => ({ press: 0, dock: 1, thorn: 2, lance: 2, mortar: 2, coil: 2, loft: 3, windmast: 4, muster: 4, anchor: 5 })[B[b.type].role] + (b.lv || 0) * 3; L.sort((a, b) => rk(a) - rk(b) || a.id - b.id); if (L.length) S.upgrade(L[0]); }
     if (!S.powerCheck(id) && (!easy || sec > 600)) {

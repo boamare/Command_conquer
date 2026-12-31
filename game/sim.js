@@ -8,16 +8,16 @@
   class Sim {
     constructor(o) {
       if (o.save) return this.load(o.save);
-      const land = [0, 1, 2, 3].includes(o.land) ? o.land : o.land === -1 ? (o.seed >>> 4) % 4 : 0, m = SF.makeMap(o.size, o.seed, land); /* -1: any landscape */
+      const land = [0, 1, 2, 3].includes(o.land) ? o.land : o.land === -1 ? (o.seed >>> 4) % 4 : 0, tot = o.humans ? o.humans + (o.enemies || 0) : 1 + o.enemies, m = o.wild ? SF.wildMap(o.size, o.seed, land, tot) : SF.makeMap(o.size, o.seed, land); /* land -1: any landscape; wild: a new layout for every seed instead of the familiar one */
       /* online: 'humans' players come first, 'me' is the one at this device, computer rivals follow */
       this.me = o.me || 0; this.mp = !!o.humans; this.rs = o.seed | 0; const humans = o.demo ? 0 : o.humans || 1, total = o.humans ? o.humans + (o.enemies || 0) : 1 + o.enemies;
-      Object.assign(this, { N: m.N, seed: o.seed, land, powers: [], hist: [], ter: m.ter, bloom: m.bloom, gold: m.gold, chests: m.chests, wrecks: m.wrecks, fires: [], tick: 0, nextId: 1, units: [], blds: [], shots: [], over: null, diff: o.diff });
+      Object.assign(this, { N: m.N, seed: o.seed, land, powers: [], hist: [], ter: m.ter, bloom: m.bloom, gold: m.gold, chests: m.chests, wrecks: m.wrecks, title: m.title || '', fires: [], tick: 0, nextId: 1, units: [], blds: [], shots: [], over: null, diff: o.diff });
       this.bloomMax = Float32Array.from(m.bloom);
       this.init();
       const s = o.seed % 4, order = [s, s ^ 1, (s + 2) % 4, ((s + 2) % 4) ^ 1];
       this.owners = [];
       for (let i = 0; i < total; i++) {
-        const [x, y] = m.starts[order[i]];
+        const [x, y] = m.starts[o.wild ? i : order[i]];
         const w = (o.factions || [])[i], f = w === undefined && i === 0 ? 0 : w === 0 || w === 1 || w === 2 ? w : Math.floor(this.rand() * 3); /* anything else means random */
         this.owners.push({ id: i, f, human: i < humans, credits: o.credits, alive: true, home: [x, y], q: { b: [], i: [], v: [] }, ready: null, made: 0,
           stat: { kills: 0, lost: 0, razed: 0, salt: 0, built: 0, dragons: 0, by: {} }, charge: 0, alert: null, rally: {}, ai: i >= humans ? { next: 0, wave: 0, target: -1 } : null });
@@ -29,7 +29,7 @@
       this.wild = []; this.wildN = 0; this.hunters = 0; this.settle(); this.dragon = o.dragon ? this.tick + this.wait(SF.DRAGON.first) : 0; /* the tick a dragon arrives; 0: never */
       this.storm = null; this.sky = o.sky ? this.tick + this.wait(SF.SKY.first) : 0; /* the tick the next storm begins; 0: always calm */
       /* everything a replay needs: how the match began, and every order since */
-      this.log = o.demo ? null : { v: SF.VERSION, o: { size: o.size, seed: o.seed, enemies: o.enemies, credits: o.credits, diff: o.diff, land: o.land, dragon: !!o.dragon, sky: !!o.sky, factions: (o.factions || []).slice(), humans: o.humans, me: o.me }, c: [] };
+      this.log = o.demo ? null : { v: SF.VERSION, o: { size: o.size, seed: o.seed, enemies: o.enemies, credits: o.credits, diff: o.diff, land: o.land, dragon: !!o.dragon, sky: !!o.sky, wild: !!o.wild, factions: (o.factions || []).slice(), humans: o.humans, me: o.me }, c: [] };
       this.vision();
     }
     init() {
@@ -41,12 +41,12 @@
     /* explored tiles of one player; every device tracks all human players because building rules depend on it */
     explored(o) { return this.exps[o] || (this.exps[o] = new Uint8Array(this.N * this.N)); }
     save() {
-      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon', 'sky', 'storm', 'log']) o[k] = this[k];
+      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon', 'sky', 'storm', 'log', 'title']) o[k] = this[k];
       o.ter = Array.from(this.ter); o.bloom = Array.from(this.bloom, v => Math.round(v)); o.bloomMax = Array.from(this.bloomMax); o.gold = Array.from(this.gold); o.exp = Array.from(this.exp); o.v = 1;
       return JSON.stringify(o);
     }
     load(s) {
-      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; this.sky = o.sky || 0; this.storm = o.storm || null; this.log = o.log && o.log.v === SF.VERSION ? o.log : null; if (this.log) this.log.c.push([this.tick, -1]); /* a saved match goes on slightly rounded, so a replay has to take the same step */ delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
+      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; this.sky = o.sky || 0; this.storm = o.storm || null; this.title = o.title || ''; this.log = o.log && o.log.v === SF.VERSION ? o.log : null; if (this.log) this.log.c.push([this.tick, -1]); /* a saved match goes on slightly rounded, so a replay has to take the same step */ delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
       this.init(); this.exp.set(o.exp); for (const u of this.units.concat(this.wild)) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
     }
     /* what loading a saved match does, in place */
@@ -86,10 +86,12 @@
     /* ---------- commands ---------- */
     unlocked(o, type) {
       const isB = !!B[type], d = isB ? B[type] : U[type];
-      const nm = role => B[this.kind(o, role)].name; if (d.f !== this.owners[o].f) return 'another faction';
+      const nm = role => B[this.kind(o, role)].name; if (d.f !== this.owners[o].f && !this.loot(o, type)) return 'another faction';
       if (isB && !this.has(o, 'anchor')) return nm('anchor'); if (!isB && !this.has(o, d.from)) return nm(d.from);
       for (const n of d.need || []) if (!this.has(o, n)) return nm(n); return null;
     }
+    /* a captured factory also builds the fighting units of the faction it came from */
+    loot(o, type) { const d = U[type]; return !!d && !!(d.wpn || d.heal) && d.f !== this.owners[o].f && this.blds.some(b => b.o === o && B[b.type].f === d.f && B[b.type].role === d.from); }
     /* why an order for this type would be refused, or null */
     refuse(o, type) {
       const ow = this.owners[o], isB = !!B[type], d = isB ? B[type] : U[type], q = ow.q[isB ? 'b' : d.cat];
@@ -135,18 +137,30 @@
       ow.ready = null; ow.stat.built++; const b = this.addBld(o, type, x, y); this.emit('placed', { x: b.cx, y: b.cy, o });
       if (B[type].role === 'press') this.spawn(o, this.kind(o, 'raker'), b); return b;
     }
-    sell(b) { if (B[b.type].role === 'anchor') return; this.owners[b.o].credits += Math.round((B[b.type].cost + (b.lv || 0) * SF.upCost(b.type)) * 0.5 * b.hp / b.max); this.emit('sold', { x: b.cx, y: b.cy, o: b.o }); this.removeBld(b); }
+    sell(b) { if (B[b.type].role === 'anchor' || b.inf) return; this.owners[b.o].credits += Math.round((B[b.type].cost + (b.lv || 0) * SF.upCost(b.type)) * 0.5 * b.hp / b.max); this.emit('sold', { x: b.cx, y: b.cy, o: b.o }); this.removeBld(b); }
     freeNear(x, y, skip) { /* nearest open tile centre, spiral */
       const X = Math.max(0, Math.min(this.N - 1, x | 0)), Y = Math.max(0, Math.min(this.N - 1, y | 0));
       for (let r = 0; r < this.N; r++) { let best = null, bd = INF; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = X + i, b = Y + j; if (this.isBlocked(a, b) || (skip && skip.has(b * this.N + a))) continue; const d = M.hyp(a + 0.5 - x, b + 0.5 - y); if (d < bd) { bd = d; best = [a + 0.5, b + 0.5]; } } if (best) return best; }
       return [x, y];
     }
+    /* the tiles one can walk to from here, at most `most` of them */
+    around(x, y, most) {
+      const N = this.N, s = this.tileOf(x, y), seen = new Set([s]), L = [s]; if (this.blocked[s]) return L;
+      for (let k = 0; k < L.length && L.length < most; k++) for (const d of [1, -1, N, -N]) { const t = L[k] + d; if (!seen.has(t) && !this.blocked[t]) { seen.add(t); L.push(t); } } return L;
+    }
+    /* like freeNear, but never a gap that buildings have closed off */
+    wayOut(x, y) { const skip = new Set(); let first = null; for (let k = 0; k < 12; k++) { const p = this.freeNear(x, y, skip); first = first || p; const L = this.around(p[0], p[1], 40); if (L.length >= 40) return p; for (const t of L) skip.add(t); } return first; }
+    /* the goal cannot be walked to: head for the closest tile that can */
+    detour(u, o) {
+      const N = this.N; let best = -1, bd = INF; for (const t of this.around(u.x, u.y, N * N)) { const d = M.hyp(t % N + 0.5 - o.x, ((t / N) | 0) + 0.5 - o.y); if (d < bd) { bd = d; best = t; } }
+      if (best < 0 || best === this.tileOf(u.x, u.y)) return false; o.x = best % N + 0.5; o.y = ((best / N) | 0) + 0.5; o.gt = best; o.det = 1; u.los = undefined; return true;
+    }
     spawn(o, type, b) {
-      const d = B[b.type], p = this.freeNear(b.cx, b.y + d.h + 0.4), u = this.addUnit(o, type, p[0] + (this.rand() - 0.5) * 0.2, p[1]); u.ang = u.ta = Math.PI / 2;
+      const d = B[b.type], p = U[type].fly ? this.freeNear(b.cx, b.y + d.h + 0.4) : this.wayOut(b.cx, b.y + d.h + 0.4), u = this.addUnit(o, type, p[0] + (this.rand() - 0.5) * 0.2, p[1]); u.ang = u.ta = Math.PI / 2;
       const at = this.owners[o].rally[SF.sort(type)]; if (at) this.muster(u, b, at); return u;
     }
     order(us, k, x, y, tid) {
-      if (tid) { for (const u of us) { if (!U[u.type].wpn) { const e = this.byId.get(tid); if (e && !U[u.type].cargo) { const p = this.pos(e); this.setMove(u, 'move', p[0], p[1]); } continue; } const e = this.byId.get(tid); if (e && !e.bld && U[e.type].fly && !U[u.type].wpn.air) { this.setMove(u, 'amove', e.x, e.y); continue; } u.ord = { k: 'attack', tid }; u.tid = tid; u.los = undefined; u.stuck = 0; } return; }
+      if (tid) { for (const u of us) { if (!U[u.type].wpn) { const e = this.byId.get(tid); if (e && e.bld && U[u.type].spy) { this.setMove(u, 'sneak', e.cx, e.cy); u.ord.e = tid; continue; } if (e && !U[u.type].cargo) { const p = this.pos(e); this.setMove(u, 'move', p[0], p[1]); } continue; } const e = this.byId.get(tid); if (e && !e.bld && U[e.type].fly && !U[u.type].wpn.air) { this.setMove(u, 'amove', e.x, e.y); continue; } u.ord = { k: 'attack', tid }; u.tid = tid; u.los = undefined; u.stuck = 0; } return; }
       if (us.length === 1) { const u = us[0], g = this.freeNear(x, y), f = !U[u.type].fly && this.isBlocked(x, y) ? g : [x, y]; this.setMove(u, k, f[0], f[1], this.tileOf(g[0], g[1])); return; }
       if (us.length) this.form(us, k, x, y);
     }
@@ -205,7 +219,7 @@
       }
     }
     /* fingerprint of the match state, compared between devices */
-    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); } if (this.storm) f(this.storm.from); f(this.sky); return h >>> 0; }
+    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); f(b.o); f(b.inf ? b.inf.t : 0); } if (this.storm) f(this.storm.from); f(this.sky); return h >>> 0; }
 
     /* ---------- path fields ---------- */
     field(gt) {
@@ -282,7 +296,7 @@
     canHit(w, e) { return e.bld || !U[e.type].fly || !!w.air; }
     acquire(s, w, range) {
       let best = null, bs = INF; const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y;
-      for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue;
+      for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min) || (U[e.type].spy && d > SF.SPY.seen)) continue;
         const sc = d + (U[e.type].wpn ? 0 : 2.5) - SF.MUL[w.kind][U[e.type].armor] * 3; if (sc < bs) { bs = sc; best = e; } }
       for (const e of this.wild) if (e.type === 'dragon' && w.air) { const d = this.dist(s, e); if (d <= range && d <= this.reach(s, w) && d + 1 < bs) { bs = d + 1; best = e; } } /* shot at on sight, but never chased from afar */ else if (e.mad > this.tick && e.foe === s.o && this.canHit(w, e)) { const d = this.dist(s, e); if (d <= range && !(w.min && d < w.min) && d < bs) { bs = d; best = e; } }
       for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' || w.kind === 'bomb' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
@@ -310,6 +324,32 @@
         ow.stat.lost++; this.book(e.o, e.type).l++; if (from) from.k++; if (src && src.o >= 0 && src.o !== e.o) { const st = this.owners[src.o].stat; if (e.bld) st.razed++; else st.kills++; if (!src.bld) { src.kills += e.bld ? 2 : (U[e.type].cost > 600 ? 2 : 1); let r = 0; while (SF.RANKS[r + 1] && src.kills >= SF.RANKS[r + 1].at) r++; if (r > src.rank) { src.rank = r; this.emit('rank', { x: src.x, y: src.y, o: src.o, type: src.type, r }); } } }
         if (e.bld) this.removeBld(e); else this.byId.delete(e.id);
       }
+    }
+    /* ---------- spies ---------- */
+    /* does player o notice this unit? Everybody else's spies go unnoticed until they come close */
+    spots(o, u) { if (u.o === o || !U[u.type].spy) return true; const r = SF.SPY.seen; return this.units.some(e => e.o === o && M.hyp(e.x - u.x, e.y - u.y) <= r) || this.blds.some(b => b.o === o && this.dist(u, b) <= r); }
+    stepSneak(u, o) {
+      const b = this.byId.get(o.e), stop = () => { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; }; if (!b || b.o === u.o || b.inf) { stop(); return; }
+      if (this.dist(u, b) < 0.75) {
+        const ow = this.owners[b.o]; b.inf = { o: u.o, type: u.type, t: 0, c: 0 }; u.hp = 0; this.byId.delete(u.id); if (!ow.ai) ow.alert = { t: this.tick, x: b.cx, y: b.y + B[b.type].h + 0.7 };
+        this.emit('sneak', { o: b.o, by: u.o, x: b.cx, y: b.cy, type: b.type }); return;
+      }
+      if (this.go(u, o.x, o.y, o.gt)) { stop(); return; }
+      if (this.tick % 20 === u.id % 20) { const m = M.hyp(u.x - (u.lx || 0), u.y - (u.ly || 0)); u.lx = u.x; u.ly = u.y; u.stuck = m < 0.15 ? u.stuck + 1 : 0; if (u.stuck > 12) stop(); }
+    }
+    /* seconds a spy has to stay in this structure */
+    turning(b) { return SF.SPY.time * (1 + b.hp / b.max) * (B[b.type].role === 'anchor' ? SF.SPY.hq : 1); }
+    guarded(b) { return this.units.some(e => e.o === b.o && e.hp > 0 && U[e.type].cat === 'i' && !U[e.type].fly && U[e.type].wpn && this.dist(e, b) <= SF.SPY.guard); }
+    stepInside(b) {
+      const i = b.inf; if (!this.owners[i.o].alive) { b.inf = null; return; }
+      if (this.guarded(b)) { i.c += DT; if (i.c >= SF.SPY.caught) { b.inf = null; this.owners[i.o].stat.lost++; this.book(i.o, i.type).l++; this.owners[b.o].stat.kills++; this.emit('caught', { o: b.o, by: i.o, x: b.cx, y: b.cy, type: b.type }); } return; }
+      const ow = this.owners[b.o], n = SF.SPY.notice[this.diff]; if (ow.ai && i.t < n && i.t + DT >= n) ow.alert = { t: this.tick, x: b.cx, y: b.y + B[b.type].h + 0.7 }; i.t += DT; if (i.t >= this.turning(b)) this.take(b, i.o, i.type);
+    }
+    take(b, o, spy) {
+      const was = b.o, k = this.book(o, spy); k.k++; k.d += (B[b.type].cost || 2000) * b.hp / b.max; this.owners[o].stat.razed++; this.owners[o].stat.taken = (this.owners[o].stat.taken || 0) + 1; this.owners[was].stat.lost++; this.book(was, b.type).l++;
+      Object.assign(b, { o, inf: null, tid: 0, repair: false, up: 0, seen: true }); this.pow = this.owners.map(w => this.power(w.id));
+      for (const q of this.units) if (q.tid === b.id && q.o === o) { q.tid = 0; if (q.ord.k === 'attack') { q.ord = { k: 'idle' }; q.post = [q.x, q.y]; } } for (const q of this.blds) if (q.tid === b.id && q.o === o) q.tid = 0;
+      this.emit('taken', { o: was, by: o, x: b.cx, y: b.cy, type: b.type });
     }
     removeBld(b) { b.hp = 0; this.byId.delete(b.id); this.stamp(b, 0); this.blds = this.blds.filter(x => x !== b); }
 
@@ -425,10 +465,10 @@
       const low = this.pow[o.id].low ? 0.5 : 1; if (o.charge < 1) { let lv = -1; for (const b of this.blds) if (b.o === o.id && B[b.type].role === 'loft') lv = Math.max(lv, b.lv || 0); if (lv >= 0) { o.charge += DT * low * (1 + SF.LEVEL.charge * lv) / SF.POWER[o.f].cd; if (o.charge >= 1) { o.charge = 1; this.emit('charged', { o: o.id }); } } }
       for (const c of ['b', 'i', 'v']) { const it = o.q[c][0]; if (!it || (c === 'b' && o.ready)) continue; const from = c === 'b' ? 'anchor' : c === 'i' ? 'muster' : 'dock', n = this.strength(o.id, from); if (!n) continue;
         it.p += DT * low * n; const d = c === 'b' ? B[it.t] : U[it.t];
-        if (it.p >= d.time) { o.q[c].shift(); if (c === 'b') { o.ready = it.t; this.emit('ready', { o: o.id, type: it.t }); } else { const ps = this.blds.filter(b => b.o === o.id && B[b.type].role === from), b = ps[o.made++ % ps.length]; this.spawn(o.id, it.t, b); this.emit('unit', { o: o.id, type: it.t, x: b.cx, y: b.cy }); } } }
+        if (it.p >= d.time) { o.q[c].shift(); if (c === 'b') { o.ready = it.t; this.emit('ready', { o: o.id, type: it.t }); } else { const all = this.blds.filter(b => b.o === o.id && B[b.type].role === from), like = all.filter(b => B[b.type].f === d.f), ps = like.length ? like : all, b = ps[o.made++ % ps.length]; this.spawn(o.id, it.t, b); this.emit('unit', { o: o.id, type: it.t, x: b.cx, y: b.cy }); } } }
     }
     stepBld(b) {
-      if (b.hp <= 0) return; const d = B[b.type], o = this.owners[b.o];
+      if (b.hp <= 0) return; if (b.inf) this.stepInside(b); const d = B[b.type], o = this.owners[b.o];
       if (b.repair) { if (b.hp >= b.max) b.repair = false; else { const c = d.cost ? d.cost * 0.4 * (b.max * 0.04 * DT) / b.max : 0.3 * DT * 10; if (o.credits >= c) { o.credits -= c; b.hp = Math.min(b.max, b.hp + b.max * 0.04 * DT); } } }
       const m = SF.FACTIONS[o.f].mend.bld; if (m && b.hp < b.max && this.tick - b.hit > 8 * TK) b.hp = Math.min(b.max, b.hp + b.max * m * DT);
       if (b.up) { b.up += DT * (this.pow[b.o] && this.pow[b.o].low ? 0.5 : 1) / Math.max(8, d.time * 1.5); if (b.up >= 1) { b.up = 0; b.lv = (b.lv || 0) + 1; const x = Math.round(d.hp * SF.LEVEL.hp); b.max += x; b.hp += x; this.emit('upgraded', { o: b.o, type: b.type, lv: b.lv, x: b.cx, y: b.cy }); } }
@@ -440,7 +480,7 @@
       const d = U[u.type], w = d.wpn, o = u.ord, far = w ? this.reach(u, w) : 0; if (u.cd > 0) u.cd -= DT; if (u.rank >= 2 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.012 * DT);
       const m = SF.FACTIONS[this.owners[u.o].f].mend[d.cat]; if (m && u.hp < u.max && this.tick - u.hit > 8 * TK) u.hp = Math.min(u.max, u.hp + u.max * m * DT);
       if (!d.fly && this.isBlocked(u.x, u.y)) { const p = this.freeNear(u.x, u.y), L = M.hyp(p[0] - u.x, p[1] - u.y) || 1; u.x += (p[0] - u.x) / L * 0.12; u.y += (p[1] - u.y) / L * 0.12; u.los = undefined; return; }
-      if (o.k === 'found') return this.stepFound(u, o);
+      if (o.k === 'found') return this.stepFound(u, o); if (o.k === 'sneak') return this.stepSneak(u, o);
       if (d.cargo && o.k === 'harvest') return this.stepRaker(u, d);
       if (d.heal) this.stepMend(u, d);
       let e = u.tid ? this.byId.get(u.tid) : null; if (!e) u.tid = 0;
@@ -462,7 +502,7 @@
     }
     travel(u, o) {
       const L = M.hyp(o.x - u.x, o.y - u.y), done = () => { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; u.stuck = 0; };
-      if (L < 0.12) return done(); if (this.go(u, o.x, o.y, o.gt)) return done();
+      if (L < 0.12) return done(); if (this.go(u, o.x, o.y, o.gt)) { if (o.det || !this.detour(u, o)) done(); return; }
       const near = L < 2.5; if (this.tick % 10 === u.id % 10) { const m = M.hyp(u.x - (u.lx || 0), u.y - (u.ly || 0)); u.lx = u.x; u.ly = u.y; if (m < U[u.type].speed * 0.5 * 0.2) u.stuck++; else u.stuck = Math.max(0, u.stuck - 1); if (u.stuck > (near ? 2 : 16)) done(); }
     }
     stepMend(u, d) {
@@ -511,7 +551,7 @@
     vision() {
       const N = this.N, me = this.me, v = this.vis.fill(0); const see = (E, mine, x, y, r) => { const r2 = r * r; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(N - 1, x + r); i++) { const a = i + 0.5 - x, b = j + 0.5 - y; if (a * a + b * b <= r2) { E[j * N + i] = 1; if (mine) v[j * N + i] = 1; } } };
       const F = this.eyes(), track = o => o === me || this.owners[o].human;
-      for (const u of this.units) if (track(u.o)) see(this.explored(u.o), u.o === me, u.x, u.y, (U[u.type].sight + (this.high(u) ? SF.HILL.sight : 0)) * F); for (const b of this.blds) if (track(b.o)) see(this.explored(b.o), b.o === me, b.cx, b.cy, (B[b.type].sight + 1) * F);
+      for (const u of this.units) if (track(u.o)) see(this.explored(u.o), u.o === me, u.x, u.y, (U[u.type].sight + (this.high(u) ? SF.HILL.sight : 0)) * F); for (const b of this.blds) if (track(b.o)) see(this.explored(b.o), b.o === me, b.cx, b.cy, (B[b.type].sight + 1) * F); for (const b of this.blds) if (b.inf && track(b.inf.o)) see(this.explored(b.inf.o), b.inf.o === me, b.cx, b.cy, B[b.type].sight * F); /* a spy inside reports what the structure sees */
       for (const b of this.blds) if (b.o !== me && !b.seen) { const d = B[b.type]; for (let y = b.y; y < b.y + d.h; y++) for (let x = b.x; x < b.x + d.w; x++) if (v[y * N + x]) b.seen = true; }
     }
     visible(x, y) { return this.vis[this.tileOf(x, y)] === 1; }

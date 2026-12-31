@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '2.2'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.3'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -34,7 +34,7 @@ SF.B = {
   press:    { f: 0, role: 'press',    name: 'Salt Press',  w: 3, h: 2, hp: 1150, cost: 1400, time: 13, power: -30, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Raker.' },
   muster:   { f: 0, role: 'muster',   name: 'Muster Hall', w: 2, h: 2, hp: 950,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   dock:     { f: 0, role: 'dock',     name: 'Dry Dock',    w: 3, h: 3, hp: 1400, cost: 1400, time: 15, power: -30, sight: 5,  need: ['press'], info: 'Builds vehicles and kites.' },
-  loft:     { f: 0, role: 'loft',     name: 'Signal Loft', w: 2, h: 2, hp: 850,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Mender, Kite, Cairn and Lance.' },
+  loft:     { f: 0, role: 'loft',     name: 'Signal Loft', w: 2, h: 2, hp: 850,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Mender, Whisper, Kite, Cairn and Lance.' },
   thorn:    { f: 0, role: 'thorn',    name: 'Thorn',       w: 1, h: 1, hp: 600,  cost: 450,  time: 6,  power: -10, sight: 7,  need: ['muster'], turret: true,
               wpn: { kind: 'bullet', dmg: 14, cd: 0.3, range: 6, air: true }, info: 'Rapid gun post. Good against crews and aircraft.' },
   mole:     { f: 0, role: 'mortar',   name: 'Mole',        w: 1, h: 1, hp: 750,  cost: 900,  time: 11, power: -20, sight: 9,  need: ['dock'], turret: true,
@@ -47,7 +47,7 @@ SF.B = {
   smelter:  { f: 1, role: 'press',    name: 'Smelter',     w: 3, h: 2, hp: 1050, cost: 1400, time: 13, power: -35, sight: 5,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Hauler.' },
   barrack:  { f: 1, role: 'muster',   name: 'Barrack',     w: 2, h: 2, hp: 900,  cost: 400,  time: 9,  power: -20, sight: 5,  need: ['windmast'], info: 'Trains crews on foot.' },
   forge:    { f: 1, role: 'dock',     name: 'Forge',       w: 3, h: 3, hp: 1350, cost: 1400, time: 15, power: -40, sight: 5,  need: ['press'], info: 'Builds tanks and the Wasp.' },
-  watch:    { f: 1, role: 'loft',     name: 'Watchtower',  w: 2, h: 2, hp: 750,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Leviathan, Wasp, Slag Gun and Tesla Coil.' },
+  watch:    { f: 1, role: 'loft',     name: 'Watchtower',  w: 2, h: 2, hp: 750,  cost: 1100, time: 15, power: -40, sight: 12, need: ['dock'], info: 'Unlocks the Forger, Leviathan, Wasp, Slag Gun and Tesla Coil.' },
   grinder:  { f: 1, role: 'thorn',    name: 'Grinder',     w: 1, h: 1, hp: 650,  cost: 450,  time: 7,  power: -10, sight: 7,  need: ['muster'], turret: true,
               wpn: { kind: 'bullet', dmg: 17, cd: 0.3, range: 5, air: true }, info: 'Four-barrelled drum. Fierce, but short in reach.' },
   slag:     { f: 1, role: 'lance',    name: 'Slag Gun',    w: 1, h: 1, hp: 850,  cost: 1100, time: 13, power: -30, sight: 8,  need: ['loft'], turret: true,
@@ -60,7 +60,7 @@ SF.B = {
   still:    { f: 2, role: 'press',    name: 'Condenser',  w: 3, h: 2, hp: 950,  cost: 1350, time: 12, power: -25, sight: 6,  need: ['windmast'], info: 'Turns saltbloom into salt. Comes with a free Gleaner.' },
   camp:     { f: 2, role: 'muster',   name: 'Ready Room', w: 2, h: 2, hp: 800, cost: 350,  time: 7,  power: -15, sight: 6,  need: ['windmast'], info: 'Trains crews on foot and flying crews.' },
   slip:     { f: 2, role: 'dock',     name: 'Hangar',     w: 3, h: 3, hp: 1200, cost: 1350, time: 14, power: -30, sight: 6,  need: ['press'], info: 'Builds wheeled vehicles, fighters and airships.' },
-  roost:    { f: 2, role: 'loft',     name: 'Skywatch',       w: 2, h: 2, hp: 600,  cost: 1000, time: 13, power: -35, sight: 14, need: ['dock'], info: 'Unlocks the Welder, Nimbus and Storm Rod.' },
+  roost:    { f: 2, role: 'loft',     name: 'Skywatch',       w: 2, h: 2, hp: 600,  cost: 1000, time: 13, power: -35, sight: 14, need: ['dock'], info: 'Unlocks the Welder, Magpie, Nimbus and Storm Rod.' },
   barb:     { f: 2, role: 'thorn',    name: 'Barb',        w: 1, h: 1, hp: 680,  cost: 400,  time: 6,  power: -10, sight: 8,  need: ['muster'], turret: true,
               wpn: { kind: 'pierce', dmg: 40, cd: 0.65, range: 6.5, air: true }, info: 'Missile pods. Good against vehicles and aircraft.' },
   storm:    { f: 2, role: 'lance',    name: 'Storm Rod',   w: 1, h: 1, hp: 620,  cost: 1000, time: 12, power: -45, sight: 8,  need: ['loft'], turret: true, grid: true,
@@ -84,10 +84,11 @@ SF.JOB = {
   bomber:  { name: 'Bomber',            col: '#ff8a3c' },
   mend:    { name: 'Support',           col: '#7fe08f' },
   haul:    { name: 'Harvester',         col: '#ff9db0' },
+  spy:     { name: 'Spy',               col: '#7fe08f' },
   base:    { name: 'Base vehicle',      col: '#ff9db0' }
 };
 /* Marching order: how many tiles behind the front line a unit takes its place when a mixed group is sent somewhere. */
-SF.ROW = { tank: 0, foot: 0, fire: 0, blast: 0, hunter: 0, scout: 0, fighter: 1.5, strike: 1.5, bomber: 1.5, flak: 2, mend: 2.5, sniper: 3, siege: 4.5, haul: 5.5, base: 5.5 };
+SF.ROW = { tank: 0, foot: 0, fire: 0, blast: 0, hunter: 0, scout: 0, fighter: 1.5, strike: 1.5, bomber: 1.5, flak: 2, mend: 2.5, spy: 3, sniper: 3, siege: 4.5, haul: 5.5, base: 5.5 };
 /* Landscapes. Terrain numbers: 0 open, 1 rough, 2 ridge or ruin (blocked), 3 brine, ice water or lava (blocked), 4 high ground, 5 bridge, 6 burnt-out house or vehicle (blocked). */
 SF.LANDS = [
   { name: 'Salt Flats',   line: 'Open ground with brine pools and a few hills.', liquid: 'Brine' },
@@ -103,6 +104,10 @@ SF.SKY = { first: [200, 320], gap: [230, 380], last: [55, 85], warn: 12, lands: 
   snow:    { name: 'Blizzard',     line: 'Everybody sees less and moves slower.', sight: 0.7, speed: 0.85 },
   thunder: { name: 'Thunderstorm', line: 'Tesla Coils and Storm Rods recharge faster. Lightning strikes at random.', sight: 0.9, speed: 1, charge: 1.6, every: 2.5, dmg: 70, r: 1.3, rod: 7 }
 } };
+/* Spies slip into an enemy structure and turn it. seen: tiles from which others notice one; time: seconds inside, plus as many again for
+   an undamaged structure; hq: factor for a headquarters; guard: armed crews of the owner this close to the structure catch the spy after 'caught' seconds.
+   notice: seconds until a computer commander sends somebody to look. */
+SF.SPY = { seen: 3, time: 7, hq: 1.8, guard: 1.8, caught: 5, notice: { easy: 99, normal: 7, hard: 4.5 } };
 SF.solid = t => t === 2 || t === 3 || t === 6;
 /* ground units on high ground shoot and see farther and are harder to hit from below */
 SF.HILL = { range: 1, sight: 2, cover: 0.75 };
@@ -140,6 +145,9 @@ SF.U = {
   mender:    { job: 'mend', f: 0, role: 'mender', pick: 0.8, name: 'Mender',    cat: 'i', from: 'muster', hp: 75,  speed: 1.7, r: 0.2,  armor: 'soft',  cost: 300,  time: 8,  sight: 6, need: ['loft'],
                heal: 14, info: 'Unarmed. Heals crews and repairs vehicles.',
                tip: 'Walks along with your army and mends whoever is hurt nearby. Keep it behind the front.' },
+  whisper:   { job: 'spy', f: 0, name: 'Whisper',   cat: 'i', from: 'muster', hp: 60,  speed: 1.9, r: 0.2,  armor: 'soft',  cost: 700,  time: 13, sight: 7, need: ['loft'], spy: true,
+               info: 'Spy. Takes over an enemy structure.',
+               tip: 'Select it and tap an enemy structure. Nobody notices it from farther than three tiles. Once inside, it needs up to 14 seconds to turn the structure, unless armed crews catch it. From a captured factory you can build that faction\u2019s units.' },
   raker:     { job: 'haul', f: 0, role: 'raker', name: 'Raker',     cat: 'v', from: 'dock',   hp: 550, speed: 2.0, r: 0.42, armor: 'heavy', cost: 900,  time: 11, sight: 4, need: ['press'],
                cargo: 600, info: 'Harvester. Brings saltbloom to a Salt Press.',
                tip: 'Works on its own. To choose a field, select it and tap the bloom. Goldbloom pays two and a half times as much.' },
@@ -171,6 +179,9 @@ SF.U = {
   breaker:   { job: 'blast', f: 1, pick: 0.8, name: 'Breaker',   cat: 'i', from: 'muster', hp: 100, speed: 1.6, r: 0.22, armor: 'soft',  cost: 300,  time: 7,  sight: 6, need: ['dock'],
                wpn: { kind: 'charge', dmg: 70, cd: 3, range: 2.4, splash: 1.2 }, info: 'Explosives. Wrecks structures and towers.',
                tip: 'Hurls charges that also hit everything close by. Has to get near, so send it in behind tanks.' },
+  forger:    { job: 'spy', f: 1, name: 'Forger',    cat: 'i', from: 'muster', hp: 80,  speed: 1.7, r: 0.21, armor: 'soft',  cost: 700,  time: 13, sight: 6, need: ['loft'], spy: true,
+               info: 'Spy. Takes over an enemy structure.',
+               tip: 'Walks in with forged papers: select it and tap an enemy structure. Nobody notices it from farther than three tiles. Inside it needs up to 14 seconds, unless armed crews catch it. From a captured factory you can build that faction\u2019s units.' },
   hauler:    { job: 'haul', f: 1, role: 'raker', name: 'Hauler',    cat: 'v', from: 'dock',   hp: 750, speed: 1.95, r: 0.44, armor: 'heavy', cost: 950,  time: 12, sight: 4, need: ['press'],
                cargo: 700, info: 'Harvester. Brings saltbloom to the Smelter.',
                tip: 'Slow but armoured, with a large hold. To choose a field, select it and tap the bloom. Goldbloom pays two and a half times as much.' },
@@ -202,6 +213,9 @@ SF.U = {
   weaver:    { job: 'mend', f: 2, role: 'mender', pick: 0.8, name: 'Welder',    cat: 'i', from: 'muster', hp: 65,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 280,  time: 7,  sight: 7, need: ['loft'],
                heal: 13, info: 'Unarmed. Heals crews, repairs vehicles.',
                tip: 'Follows along and patches up whoever is hurt nearby, aircraft included. Keep it behind the front.' },
+  magpie:    { job: 'spy', f: 2, name: 'Magpie',    cat: 'i', from: 'muster', hp: 55,  speed: 2.2, r: 0.19, armor: 'soft',  cost: 700,  time: 13, sight: 8, need: ['loft'], spy: true,
+               info: 'Spy. Takes over an enemy structure.',
+               tip: 'Takes whatever shines: select it and tap an enemy structure. Nobody notices it from farther than three tiles. Inside it needs up to 14 seconds, unless armed crews catch it. From a captured factory you can build that faction\u2019s units.' },
   gleaner:   { job: 'haul', f: 2, role: 'raker', name: 'Gleaner',   cat: 'v', from: 'dock',   hp: 480, speed: 2.2, r: 0.4,  armor: 'light', cost: 850,  time: 10, sight: 5, need: ['press'],
                cargo: 550, info: 'Harvester. Brings saltbloom to the Condenser.',
                tip: 'Quick, with a small hold. To choose a field, select it and tap the bloom. Goldbloom pays two and a half times as much.' },
@@ -232,7 +246,7 @@ SF.WILD = {
               wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' },
   /* only in matches that switch it on; Sim.stepDragon says what it does */
   dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 10000, fly: true, armor: 'scale',
-              wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 3,000 salt.' }
+              wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 10,000 salt.' }
 };
 /* flee: shares of its health at which it breaks off and flies far away. first: seconds until a dragon arrives; again: until another comes after one was shot down; both [least, most].
    burn: seconds a fire lasts, dps: its damage per second to everything on the ground within r tiles */
