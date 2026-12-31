@@ -2,10 +2,14 @@
 (function () {
   const URL_ = location.protocol.startsWith('http') ? '/api/scores' : SF.SITE + 'api/scores', mmss = s => (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0'), num = v => v.toLocaleString('en'), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
   const LEVEL = { easy: 'Calm', normal: 'Brisk', hard: 'Severe', human: 'Online' }; for (const k in SF.DIFF) LEVEL[k] = SF.DIFF[k].label;
-  async function ask(opt) { const c = new AbortController(), tm = setTimeout(() => c.abort(), 12000); try { const r = await fetch(URL_, Object.assign({ signal: c.signal }, opt)); if (!r.ok) throw Object.assign(new Error('scores ' + r.status), { status: r.status }); return await r.json(); } finally { clearTimeout(tm); } }
+  /* the service answers under two addresses. Some networks block young domains, so the second one is tried when the first cannot be reached or fails. */
+  const HOSTS = [URL_, 'https://saltfront.vercel.app/api/scores']; let host = 0;
+  async function ask(opt) { let err; for (let i = 0; i < 2; i++) { const h = (host + i) % 2; try { const d = await one(HOSTS[h], opt); host = h; return d; } catch (e) { err = e; if (e.status && e.status < 500) throw e; } } throw err; }
+  async function one(url, opt) { const c = new AbortController(), tm = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, Object.assign({ signal: c.signal }, opt)); if (!r.ok) throw Object.assign(new Error('scores ' + r.status), { status: r.status }); return await r.json(); } finally { clearTimeout(tm); } }
   let got = null, busy = false;
   /* victories not yet entered wait on the device: they go in when the player leaves the victory screen, or at the next start */
   const waiting = () => { try { const q = JSON.parse(localStorage.getItem('sf.wins')); return Array.isArray(q) ? q : []; } catch (e) { return []; } }, keep = q => { try { localStorage.setItem('sf.wins', JSON.stringify(q.slice(-20))); } catch (e) { /* no storage */ } };
+  const why = e => e.status === 400 ? 'The service did not accept the figures of this match.' : (e.status === 429 ? 'Too many tries at once.' : e.status ? 'The high-score service has a problem (' + e.status + ').' : 'No connection to the high scores.') + ' Your victory is kept on this device and goes in by itself later.';
   SF.scores = {
     wait(w) { keep(waiting().filter(x => x.key !== w.key).concat(w.name ? [w] : [])); },
     done(key) { keep(waiting().filter(x => x.key !== key)); },
@@ -55,13 +59,14 @@
     R.append(pts, dl); const box = el('div', 'enter'); R.appendChild(box); let name = c.name; const key = Date.now() + '-' + sc.total, hold = () => SF.scores.wait({ key, id: c.id, name, f: c.f, r });
     if (c.note) box.appendChild(el('p', 'dim', c.note));
     else {
-      const note = el('p', 'dim', 'Goes into the public high scores with name, points and faction when you leave this screen. Clear the name to leave it out.'), send = btn('Enter high scores', 'send', async () => {
+      const note = el('p', 'dim', 'Goes into the public high scores with name, points and faction when you leave this screen. Clear the name to leave it out.'), enter = async () => {
         if (!name) { note.textContent = 'Type your name first.'; note.className = 'err'; box.querySelector('input').focus(); return; } send.disabled = true; note.className = 'dim'; note.textContent = 'Sending';
         try { const d = await SF.scores.send(c.id, name, c.f, r); SF.scores.done(key); if (!box.isConnected) return; box.textContent = ''; R.classList.add('done'); const m = el('p', 'rank', d.rank ? 'Place ' + d.rank + ' in the world' + (d.best > d.score ? '. Your best: ' + num(d.best) : '') : 'Not among the best this time'); const from = Math.max(0, Math.min((d.rank || 1) - 3, d.top.length - 5)), cut = table(el, d.top, d.rank); [...cut.rows].forEach((x, i) => { if (i && (i <= from || i > from + 5)) x.remove(); }); box.append(m, cut); }
-        catch (e) { note.className = 'err'; note.textContent = 'The high scores cannot be reached right now. Try again in a moment.'; send.disabled = false; } });
+        catch (e) { note.className = 'err'; note.textContent = why(e); send.disabled = false; if (e.status !== 400 && ++tries < 6) setTimeout(() => { if (send.isConnected && !send.disabled) enter(); }, 4000 * tries); } }, send = btn('Enter high scores', 'send', enter); let tries = 0;
       box.append(SF.nameField(el, name, n => { name = n; c.setName(n); hold(); }), send, note); hold();
     }
     const a = c.acts(); a.insertBefore(btn('Battle report', '', c.report), a.children[1] || null); a.addEventListener('click', () => SF.scores.flush()); R.appendChild(a); c.show('win', [L, R]); const s = document.getElementById('screen'); s.prepend(bg, cv); sky(cv, SF.OWNERS[c.o].light, c.pop);
     const t0 = performance.now(), quiet = calm(), fg = fl.getContext('2d'); (function tick(n) { if (!big.isConnected) return; const q = quiet ? 1 : Math.max(0, Math.min(1, (n - t0 - 900) / 1700)), k = 1 - Math.pow(1 - q, 3); big.textContent = num(Math.round(sc.total * k)); const w = fl.clientWidth, h = fl.clientHeight, d = Math.min(2, devicePixelRatio || 1); if (fl.width !== Math.round(w * d)) { fl.width = Math.round(w * d); fl.height = Math.round(h * d); } fg.setTransform(d, 0, 0, d, 0, 0); fg.clearRect(0, 0, w, h); SF.flag(fg, c.f, c.o, w * 0.12, h - 2, h * 0.94, w * 0.82, (n - t0) / 1000); if (!quiet) requestAnimationFrame(tick); })(t0 + (quiet ? 9000 : 0));
   };
+  addEventListener('online', () => SF.scores.flush()); setInterval(() => { if (!document.hidden && !document.querySelector('.enter .send') && waiting().length) SF.scores.flush(); }, 60000);
 })();

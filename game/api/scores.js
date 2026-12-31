@@ -5,11 +5,11 @@
    The points are worked out here, and impossible figures are refused. The battle itself runs on the player's device, though,
    so somebody determined can still make up a plausible victory. */
 const { get, put, BlobPreconditionFailedError } = require('@vercel/blob'), crypto = require('crypto');
-require('../data.js'); const SF = globalThis.SF, FILE = 'scores.json', PLACES = 100, EACH = 10, SHOWN = 50;
+require('../data.js'); const SF = globalThis.SF, FILE = process.env.VERCEL_ENV === 'preview' ? 'scores-preview.json' : 'scores.json' /* a trial deployment never touches the real list */, PLACES = 100, EACH = 10, SHOWN = 50;
 
 async function read() {
   const b = await get(FILE, { access: 'private', useCache: false }); if (!b || b.statusCode !== 200) return { list: [], tag: null };
-  return { list: JSON.parse(await new Response(b.stream).text()), tag: b.blob.etag };
+  return { list: JSON.parse(await new Response(b.stream).text()), tag: b.blob.etag.replace(/^W\//, '') }; /* a compressed answer (from about 1 KB) carries a weak tag, which the conditional write refuses */
 }
 const hash = v => crypto.createHash('sha256').update(v).digest('hex').slice(0, 20);
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
@@ -23,14 +23,14 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
     if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); return res.status(204).end(); }
-    if (req.method === 'GET') { const { list } = await read(); res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600'); return res.status(200).json({ top: open(list) }); }
+    if (req.method === 'GET') { const { list } = await read(); res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=60'); return res.status(200).json({ top: open(list) }); }
     res.setHeader('Cache-Control', 'no-store'); if (req.method !== 'POST') return res.status(405).json({ error: 'method' }); if (hasty(String(req.headers['x-forwarded-for'] || ''))) return res.status(429).json({ error: 'busy' });
     let m; try { m = typeof req.body === 'string' ? req.body.length > 2000 ? null : JSON.parse(req.body) : req.body; } catch (e) { m = null; } /* sent as text, so that the app needs no extra permission round trip */
     if (m && m.gone === true && typeof m.id === 'string' && /^[a-f0-9]{24}$/.test(m.id)) {
       const id = hash(m.id); for (let i = 0; i < 5; i++) { const { list, tag } = await read(), L = list.filter(x => x.id !== id); if (L.length === list.length) return res.status(200).json({ top: open(L) });
         try { await put(FILE, JSON.stringify(L), { access: 'private', contentType: 'application/json', addRandomSuffix: false, cacheControlMaxAge: 60, allowOverwrite: true, ifMatch: tag }); return res.status(200).json({ top: open(L) }); } catch (e) { if (!(e instanceof BlobPreconditionFailedError) || i === 4) throw e; await new Promise(k => setTimeout(k, 80 + Math.random() * 250)); } }
     }
-    const n = SF.cleanName(m && m.name), r = m && m.r; if (!n || !m || !int(m.f, 0, 2) || typeof m.id !== 'string' || !/^[a-f0-9]{24}$/.test(m.id) || !sound(r)) return res.status(400).json({ error: 'figures' });
+    const n = SF.cleanName(m && m.name), r = m && m.r; if (!n || !m || !int(m.f, 0, 2) || typeof m.id !== 'string' || !/^[a-f0-9]{24}$/.test(m.id) || !sound(r)) { if (m && m.r) console.warn('refused', JSON.stringify([!!n, m.f, r]).slice(0, 300)); return res.status(400).json({ error: 'figures' }); }
     const s = SF.score(r).total, id = hash(m.id), row = { id, n, s, f: m.f, d: r.diff, e: r.foes, t: r.sec, at: new Date().toISOString().slice(0, 10) };
     for (let i = 0; i < 5; i++) {
       /* the same victory sent twice (a repeat after a lost answer) stays one entry; a device holds its best ten */

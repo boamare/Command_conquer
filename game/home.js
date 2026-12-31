@@ -32,7 +32,7 @@
   /* the whole title page; o: {play, online, resume, help, details, web, full, at} */
   SF.home = function (K, o) {
     const { el, btn } = K, sec = (id, h, ...k) => { const s = el('section'); s.id = id; if (h) s.appendChild(el('h2', '', h)); s.append(...k); return s; }, go = id => () => document.getElementById(id).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-    const hero = el('header', 'hero'), hin = el('div', 'in'), acts = el('div', 'acts'), more = el('div', 'more'), nav = el('nav'); const bg = SF.pic('title'); bg.loading = 'eager'; bg.className = 'bg';
+    const hero = el('header', 'hero'), hin = el('div', 'in'), acts = el('div', 'acts'), more = el('div', 'more'), nav = el('nav'); const bg = SF.hero(K);
     acts.appendChild(btn('Play', 'go', o.play)); if (o.resume) acts.appendChild(btn('Continue saved match', '', o.resume)); acts.appendChild(btn('Play online', '', o.online)); if (o.replays) acts.appendChild(btn('Replays', '', o.replays)); if (o.full) more.appendChild(o.full()); const apk = () => { const l = el('a', 'apk', 'Download for Android'); l.href = 'saltfront.apk'; l.download = 'saltfront.apk'; l.title = 'Android app (APK), version ' + SF.VERSION; return l; }; if (o.web) more.appendChild(apk());
     [['Story', go('story')], ['Factions', go('factions')], ['Units', go('units')], ['High scores', go('scores')], ['How to play', o.help]].forEach(([n, f]) => nav.appendChild(btn(n, '', f)));
     hin.append(el('h1', '', 'Saltfront'), el('p', 'lead', 'The sea is gone. What it left behind is worth fighting for. Raise a base, gather saltbloom and break every rival yard on the flats, alone or online with friends.'), acts, more); hero.append(bg, nav, hin);

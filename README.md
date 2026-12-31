@@ -82,7 +82,7 @@ The small map only shows while the player owns the structure with the role `loft
 ## Website
 `game/` is also the website, https://saltfront.world/ (also https://saltfront.vercel.app/; Vercel project `saltfront`, root directory `game`). Automatic
 deployments are off in `game/vercel.json`, so a release is a deliberate production deployment. Browser and app players meet in
-the same rooms; `#CODE` at the end of the address joins one directly. The title page (`game/home.js`: story, factions, gallery with figures from `data.js`) links to `game/saltfront.apk`, a copy that
+the same rooms; `#CODE` at the end of the address joins one directly. The title page (`game/home.js`, its moving picture in `game/hero.js`: story, factions, gallery with figures from `data.js`) links to `game/saltfront.apk`, a copy that
 `android/build.sh` puts there; `sh tests/apk.test.sh` fails if it is older than the game. So: build, test, commit, then deploy.
 
 ## Online play
