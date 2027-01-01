@@ -1,6 +1,6 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '2.3'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.4'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -235,15 +235,16 @@ SF.U = {
                wpn: { kind: 'bomb', dmg: 105, cd: 1.9, range: 1.3, splash: 1.2 }, info: 'Bomber. Flattens structures and crowds.',
                tip: 'Flies right over the target and drops heavy bombs. Send Kestrels ahead, because it cannot defend itself against fighters.' }
 };
-/* Wildlife: nobody's units, kept apart from everyone's armies (f: -1, owner -1). Animals graze in herds and run from noise.
-   Trappers stalk the animals and leave everyone alone until somebody shoots at them. land: where the animal lives. */
+/* Wildlife: nobody's units, kept apart from everyone's armies (f: -1, owner -1). Animals graze in herds and run from vehicles at work and from
+   aircraft, but a herd charges armed troops on the ground that come within `temper` tiles. Trappers open fire on them within `temper` tiles and stalk
+   the animals in between. Neither goes for harvesters, base vehicles, spies or structures. land: where the animal lives. */
 SF.WILD = {
-  antelope: { land: 0, name: 'Salt Antelope', hp: 60, speed: 0.8, run: 4.2, r: 0.26, sight: 5, info: 'Licks the crust for minerals and bolts at the first engine noise.' },
-  muskox:   { land: 1, name: 'Musk Ox', hp: 160, speed: 0.6, run: 3.6, r: 0.32, sight: 5, info: 'Wears a coat that shrugs off blizzards. Moves away when you come close, but takes its time to panic.' },
-  lizard:   { land: 2, name: 'Cinder Monitor', hp: 90, speed: 0.7, run: 4.6, r: 0.28, sight: 4, info: 'Basks beside lava and eats what the heat brings down.' },
-  boar:     { land: 3, name: 'Harbour Boar', hp: 110, speed: 0.8, run: 4, r: 0.27, sight: 4, info: 'Roots through the ruins in small, bad-tempered families.' },
-  trapper:  { name: 'Trapper', hp: 260, speed: 1.1, run: 1.6, r: 0.21, sight: 9, bounty: 300,
-              wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and never shoots first. Attack one and it fires back. Its cache holds 300 salt.' },
+  antelope: { land: 0, name: 'Salt Antelope', hp: 70, speed: 0.8, run: 4.2, r: 0.26, sight: 5, bounty: 30, temper: 2.8, bite: { dmg: 8, cd: 1 }, info: 'Licks the crust for minerals. Runs from engines, but lowers its horns when troops walk into the herd.' },
+  muskox:   { land: 1, name: 'Musk Ox', hp: 230, speed: 0.6, run: 3.1, r: 0.32, sight: 5, bounty: 60, temper: 3.2, bite: { dmg: 20, cd: 1.6 }, info: 'Wears a coat that shrugs off blizzards. Troops that come too close get a few hundred kilos of temper.' },
+  lizard:   { land: 2, name: 'Cinder Monitor', hp: 130, speed: 0.7, run: 3.9, r: 0.28, sight: 4, bounty: 45, temper: 3.6, bite: { dmg: 13, cd: 1.1 }, info: 'Basks beside lava and eats what the heat brings down. Soldiers count as food.' },
+  boar:     { land: 3, name: 'Harbour Boar', hp: 140, speed: 0.8, run: 3.6, r: 0.27, sight: 4, bounty: 45, temper: 4, bite: { dmg: 13, cd: 1.2 }, info: 'Roots through the ruins in small, bad-tempered families that charge at anyone on patrol.' },
+  trapper:  { name: 'Trapper', hp: 300, speed: 1.1, run: 1.7, r: 0.21, sight: 9, bounty: 300, temper: 7.5,
+              wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and shoots at troops that enter its ground. Leaves harvesters alone. Its cache holds 300 salt.' },
   /* only in matches that switch it on; Sim.stepDragon says what it does */
   dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 10000, fly: true, armor: 'scale',
               wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 10,000 salt.' }
@@ -272,7 +273,8 @@ SF.MUL = {
   flame:  { soft: 1.3,  light: 0.7, heavy: 0.3,  struct: 0.9,  air: 0, scale: 0 },
   arc:    { soft: 1,    light: 1.1, heavy: 0.9,  struct: 0.5,  air: 1.1, scale: 0.7 },
   bomb:   { soft: 1,    light: 0.9, heavy: 0.8,  struct: 1.3,  air: 0, scale: 0 },
-  fire:   { soft: 1.2,  light: 0.8, heavy: 0.4,  struct: 0.9,  air: 0.7, scale: 0 }
+  fire:   { soft: 1.2,  light: 0.8, heavy: 0.4,  struct: 0.9,  air: 0.7, scale: 0 },
+  bite:   { soft: 1,    light: 0.7, heavy: 0.35, struct: 0,    air: 0, scale: 0 } /* horns and teeth */
 };
 
 /* player colours, independent of the faction */
@@ -286,6 +288,16 @@ SF.DIFF = {
   easy:   { label: 'Calm',   income: 0.75, first: 400, wave: 4,  think: 2.5, maxWave: 14, army: 20 },
   normal: { label: 'Brisk',  income: 1,    first: 280, wave: 7,  think: 1.5, maxWave: 28, army: 36 },
   hard:   { label: 'Severe', income: 1.35, first: 200, wave: 10, think: 1,   maxWave: 45, army: 58 }
+};
+/* Characters of computer commanders. No two in a match are alike. Multipliers on SF.DIFF: first (seconds to the first attack), wave and maxWave (its size),
+   army (size over the whole match), early and late (how fast the army grows before and after ten minutes). step: growth per attack, keep: value of the troops
+   that stay at home, front: how far towards the middle they wait, haul: harvesters per press. What each one builds and when is in ai.js. */
+SF.STYLE = {
+  even:   { name: 'Commander', line: 'does a bit of everything', first: 1, wave: 1, maxWave: 1, army: 1, early: 1, late: 1, step: 3, keep: 0, front: 0.3, haul: 2 }, /* matches saved before there were characters */
+  rush:   { name: 'Aggressor', line: 'attacks early and never lets up', first: 0.6, wave: 0.7, maxWave: 0.9, army: 1, early: 1.5, late: 1.15, step: 2.5, keep: 0, front: 0.45, haul: 2 },
+  fort:   { name: 'Fortress', line: 'digs in behind towers, then strikes hard', first: 1.8, wave: 2, maxWave: 1.15, army: 1, early: 1.05, late: 1, step: 4, keep: 7, front: 0.16, haul: 2 },
+  trade:  { name: 'Tycoon', line: 'gets rich first and buys a huge army later', first: 1.9, wave: 1.9, maxWave: 1.3, army: 1.35, early: 0.65, late: 1.6, step: 5, keep: 2, front: 0.2, haul: 3 },
+  raid:   { name: 'Raider', line: 'sends small, fast packs after harvesters', first: 0.7, wave: 0.65, maxWave: 0.55, army: 0.95, early: 1.1, late: 1, step: 1, keep: 3, front: 0.3, haul: 2 }
 };
 SF.SIZES = { small: 48, medium: 64, large: 80 };
 /* a player's name: letters, digits and a few signs, 16 at most. Also applied to whatever arrives from other devices. */

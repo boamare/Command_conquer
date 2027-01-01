@@ -39,8 +39,15 @@ A group sent somewhere lines up by `SF.ROW`: tanks and infantry on the tapped po
 - The announcer in `game/voice.js` is synthetic speech made with SVOX Pico (Apache 2.0) by `android/voice.sh`; the music is played live by `game/audio.js`.
 
 ## Wildlife and power
-`SF.WILD` holds one animal per landscape and the trapper, a neutral hunter who only shoots back. They live in `S.wild`, apart from everyone's units,
+`SF.WILD` holds one animal per landscape and the trapper. Away from structures, trappers open fire on armed troops on the ground and herds charge them (`temper`, `bite`);
+harvesters, base vehicles, spies and aircraft are left alone. Each pays a bounty. They live in `S.wild`, apart from everyone's units,
 belong to owner -1 and never affect victory or statistics. Power plants supply little more than one opening needs, so power is a real constraint.
+
+## Defence points and the characters of computer commanders
+`owner.posts` holds up to three defence points (order `post`). `defend` sends the whole army there, every kind of unit shared out evenly (`Sim.defend`).
+
+Every computer commander gets a character from `SF.STYLE` (`owner.ai.style`), never the same twice in a match: Aggressor, Fortress, Tycoon or Raider.
+`PLAN` in `game/ai.js` lists what each one builds and when. The match menu shows who is who.
 
 ## Rally points, ruins and the dragon
 Every player has up to three rally points in `owner.rally`: `i` crews on foot, `v` vehicles, `a` aircraft (`SF.sort` tells which one a unit uses). They hold for all
