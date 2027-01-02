@@ -78,3 +78,4 @@ export const blD = {
   storm: () => [kit(k => { k.cyl(0.47, 0.08, M.tarmac, 0, 0, 0.02, 0.45, 8); k.cyl(0.36, 0.16, M.alu, 0, 0.08, 0.02, 0.28, 8); k.cyl(0.29, 0.03, M.tskin, 0, 0.23, 0.02, 0.26, 8); for (let i = 0; i < 4; i++) { const [x, z] = cs(i * HP + HP / 2, 0.36); k.cyl(0.05, 0.2, M.navy, x, 0.06, 0.02 + z); k.cyl(0.04, 0.02, M.cyan, x, 0.26, 0.02 + z); } k.cyl(0.1, 0.66, M.navy, 0, 0.25, 0.02, 0.07); for (let i = 0; i < 6; i++) k.put(new T.TorusGeometry(0.15 - i * 0.013, 0.026, 8, 26), i % 2 ? M.alu : M.tskin, 0, 0.32 + i * 0.1, 0.02, HP); }),
     kit(k => { k.rod([0, 0.9, 0.02], [0, 1.14, 0.02], 0.04, M.navy); k.put(new T.TorusGeometry(0.19, 0.055, 12, 32), M.alu, 0, 1.2, 0.02, HP); k.put(new T.SphereGeometry(0.1, 18, 12), M.cyan, 0, 1.24, 0.02); k.rod([0.18, 1.22, 0.02], [0.33, 1.24, 0.02], 0.02, M.alu); k.put(new T.SphereGeometry(0.04, 12, 8), M.cyan, 0.34, 1.24, 0.02); })]
 };
+export { M as MD };

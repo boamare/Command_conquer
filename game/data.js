@@ -1,6 +1,7 @@
 /* Saltfront - unit and structure definitions. Distances in tiles, times in seconds. */
 var SF = globalThis.SF = globalThis.SF || {};
-SF.VERSION = '2.4'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.VERSION = '2.5'; /* online players must match; raise it when a change alters the simulation or the messages, not for interface changes */
+SF.RELEASE = '2.5.0'; /* what the website and the download are called; android/build.sh copies it into the app and into vercel.json */
 SF.SITE = 'https://saltfront.world/';
 SF.TICK = 20;
 /* Trigonometry built only from exactly specified operations. Browsers may round Math.sin and friends differently,
@@ -41,6 +42,7 @@ SF.B = {
               wpn: { kind: 'siege', dmg: 62, cd: 3.4, range: 9.5, min: 2.5, splash: 1.2 }, info: 'Mortar pit with a very long reach. Helpless up close and against aircraft.' },
   lance:    { f: 0, role: 'lance',    name: 'Lance',       w: 1, h: 1, hp: 740,  cost: 1050, time: 12, power: -40, sight: 8,  need: ['loft'], turret: true, grid: true,
               wpn: { kind: 'beam', dmg: 145, cd: 2.8, range: 7.5, air: false }, info: 'Heavy beam tower. Shuts down when power is short.' },
+  silo:     { f: 0, role: 'silo',     name: 'Tide Silo',   w: 3, h: 3, hp: 2000, cost: 5000, time: 60, power: -80, sight: 5,  need: ['loft'], info: 'Builds an atomic missile, four minutes each. Fire it at any point of the map.' },
   /* Kiln Company */
   foundry:  { f: 1, role: 'anchor',   name: 'Foundry',     w: 3, h: 3, hp: 2500, cost: 0,    time: 1,  power: 30,  sight: 8,  info: 'Your headquarters. Without it you cannot raise new structures.' },
   boiler:   { f: 1, role: 'windmast', name: 'Reactor',     w: 2, h: 2, hp: 650,  cost: 390,  time: 9,  power: 118, sight: 4,  info: 'Atomic plant. Supplies 118 power.' },
@@ -54,6 +56,7 @@ SF.B = {
               wpn: { kind: 'shell', dmg: 100, cd: 2.2, range: 6.5, splash: 0.9 }, info: 'Armoured cannon. Needs no steady power, cannot hit aircraft.' },
   coil:     { f: 1, role: 'coil',     name: 'Tesla Coil',  w: 1, h: 1, hp: 700,  cost: 1200, time: 13, power: -55, sight: 8,  need: ['loft'], turret: true, grid: true,
               wpn: { kind: 'arc', dmg: 68, cd: 1.9, range: 6.5, air: true, chain: 3, hop: 2.4, fade: 0.65 }, info: 'Its lightning leaps on to three more targets nearby, aircraft too. Shuts down when power is short.' },
+  doom:     { f: 1, role: 'silo',     name: 'Doomworks',   w: 3, h: 3, hp: 2100, cost: 5000, time: 60, power: -80, sight: 5,  need: ['loft'], info: 'Builds an atomic missile, four minutes each. Fire it at any point of the map.' },
   /* Drift Guild */
   haven:    { f: 2, role: 'anchor',   name: 'Aerodrome',       w: 3, h: 3, hp: 2400, cost: 0,    time: 1,  power: 30,  sight: 9,  info: 'Your headquarters. Without it you cannot raise new structures.' },
   sailmill: { f: 2, role: 'windmast', name: 'Solar Array', w: 2, h: 2, hp: 550, cost: 230,  time: 5,  power: 64,  sight: 5,  info: 'Solar panels. Supplies 64 power.' },
@@ -64,8 +67,13 @@ SF.B = {
   barb:     { f: 2, role: 'thorn',    name: 'Barb',        w: 1, h: 1, hp: 680,  cost: 400,  time: 6,  power: -10, sight: 8,  need: ['muster'], turret: true,
               wpn: { kind: 'pierce', dmg: 40, cd: 0.65, range: 6.5, air: true }, info: 'Missile pods. Good against vehicles and aircraft.' },
   storm:    { f: 2, role: 'lance',    name: 'Storm Rod',   w: 1, h: 1, hp: 620,  cost: 1000, time: 12, power: -45, sight: 8,  need: ['loft'], turret: true, grid: true,
-              wpn: { kind: 'arc', dmg: 62, cd: 1.6, range: 6.5, air: true }, info: 'Throws lightning at anything, aircraft too. Shuts down when power is short.' }
+              wpn: { kind: 'arc', dmg: 62, cd: 1.6, range: 6.5, air: true }, info: 'Throws lightning at anything, aircraft too. Shuts down when power is short.' },
+  gantry:   { f: 2, role: 'silo',     name: 'Launch Gantry', w: 3, h: 3, hp: 1800, cost: 5000, time: 60, power: -80, sight: 6, need: ['loft'], info: 'Builds an atomic missile, four minutes each. Fire it at any point of the map.' }
 };
+/* The atomic missile of a structure with the role 'silo'; one such structure per player may be built. time: seconds to assemble one (twice that while power is short),
+   fly: seconds from launch to impact, r: radius in tiles, dmg: within half of it, falling to a quarter at the rim. It spares nobody, its owner included.
+   glow: seconds the cloud stands and the owner sees the place. */
+SF.NUKE = { name: 'Atomic Missile', time: 240, fly: 9, r: 6.5, dmg: 3400, glow: 9 };
 
 /* What a unit is for. The badge with this sign and colour stands on its card, in the guide and above it on the map:
    blue for the air, red for the ground, violet and amber for distance, orange for explosives and fire, green for support, pink for salt. */
@@ -96,13 +104,13 @@ SF.LANDS = [
   { name: 'Ember Fields', line: 'Lava, black rock and narrow passes, watched by hills.', liquid: 'Lava' },
   { name: 'Old Harbour',  line: 'A ruined city. Fighting goes street by street.', liquid: 'Water' }
 ];
-/* Storms (seconds): announced 'warn' ahead, over everybody alike. sight and speed are factors on every player's troops and structures;
+/* Storms (seconds): announced 'warn' ahead, over everybody alike. sight, speed (troops) and power (what power plants supply) are factors for every player;
    charge: how much faster Tesla Coils and Storm Rods recharge; every: time between two lightning strikes, dmg and r: what one does. */
 SF.SKY = { first: [200, 320], gap: [230, 380], last: [55, 85], warn: 12, lands: [['sand', 'thunder'], ['snow'], ['ash', 'thunder'], ['thunder', 'sand']], kinds: {
-  sand:    { name: 'Sandstorm',    line: 'Nobody sees far.', sight: 0.6, speed: 1 },
-  ash:     { name: 'Ash storm',    line: 'Nobody sees far.', sight: 0.6, speed: 1 },
-  snow:    { name: 'Blizzard',     line: 'Everybody sees less and moves slower.', sight: 0.7, speed: 0.85 },
-  thunder: { name: 'Thunderstorm', line: 'Tesla Coils and Storm Rods recharge faster. Lightning strikes at random.', sight: 0.9, speed: 1, charge: 1.6, every: 2.5, dmg: 70, r: 1.3, rod: 7 }
+  sand:    { name: 'Sandstorm',    line: 'Troops crawl, power drops, nobody sees far.', sight: 0.6, speed: 0.7, power: 0.6 },
+  ash:     { name: 'Ash storm',    line: 'Troops crawl, power drops, nobody sees far.', sight: 0.6, speed: 0.7, power: 0.6 },
+  snow:    { name: 'Blizzard',     line: 'Troops crawl, power drops, everybody sees less.', sight: 0.7, speed: 0.7, power: 0.6 },
+  thunder: { name: 'Thunderstorm', line: 'Troops crawl, power drops, lightning strikes at random. Tesla Coils and Storm Rods recharge faster.', sight: 0.9, speed: 0.7, power: 0.6, charge: 1.6, every: 2.5, dmg: 70, r: 1.3, rod: 7 }
 } };
 /* Spies slip into an enemy structure and turn it. seen: tiles from which others notice one; time: seconds inside, plus as many again for
    an undamaged structure; hq: factor for a headquarters; guard: armed crews of the owner this close to the structure catch the spy after 'caught' seconds.
@@ -124,7 +132,7 @@ SF.RANK = { dmg: 0.15, armor: 0.1 };
 /* structures can be raised to level 3; each level costs a share of the price and adds a share of the hit points */
 SF.LEVEL = { max: 2, cost: 0.6, hp: 0.3, power: 0.4, salt: 0.12, speed: 0.25, charge: 0.3, dmg: 0.25, range: 0.5 };
 SF.upCost = type => Math.round((SF.B[type].cost || 2000) * SF.LEVEL.cost / 10) * 10;
-SF.upInfo = d => d.turret ? '+25 % damage, +0.5 range' : { anchor: 'structures go up 25 % faster', windmast: '+40 % power', press: '+12 % salt', muster: 'crews train 25 % faster', dock: 'vehicles 25 % faster', loft: 'special power charges 30 % faster' }[d.role];
+SF.upInfo = d => d.turret ? '+25 % damage, +0.5 range' : { anchor: 'structures go up 25 % faster', windmast: '+40 % power', press: '+12 % salt', muster: 'crews train 25 % faster', dock: 'vehicles 25 % faster', loft: 'special power charges 30 % faster', silo: 'missiles are ready 30 % sooner' }[d.role];
 
 SF.RICH = 2.5; /* goldbloom is worth this many times as much as ordinary saltbloom */
 SF.CHEST = 2000; /* salt in a treasure chest */
@@ -133,7 +141,7 @@ SF.CHEST = 2000; /* salt in a treasure chest */
    pick: how often the computer commander chooses the unit. */
 SF.U = {
   /* Tidewardens */
-  picket:    { job: 'foot', f: 0, role: 'rifle', pick: 2, name: 'Picket',    cat: 'i', from: 'muster', hp: 68,  speed: 1.7, r: 0.2,  armor: 'soft',  cost: 100,  time: 4,  sight: 6,
+  picket:    { job: 'foot', f: 0, role: 'rifle', pick: 2, name: 'Picket',    cat: 'i', from: 'muster', hp: 72,  speed: 1.7, r: 0.2,  armor: 'soft',  cost: 100,  time: 4,  sight: 6,
                wpn: { kind: 'bullet', dmg: 8, cd: 0.5, range: 4.2, air: true }, info: 'Cheap rifle crew. Good against other crews.',
                tip: 'Your basic soldier. Trained quickly and useful in numbers to hold ground early on. Send Bulwarks against vehicles.' },
   harpooner: { job: 'flak', f: 0, pick: 1.4, name: 'Harpooner', cat: 'i', from: 'muster', hp: 60,  speed: 1.5, r: 0.2,  armor: 'soft',  cost: 250,  time: 6,  sight: 6.5,
@@ -167,7 +175,7 @@ SF.U = {
                wpn: { kind: 'siege', dmg: 75, cd: 4, range: 10.5, min: 2.5, splash: 1.3 }, info: 'Artillery. Shells structures from very far.',
                tip: 'Outranges every tower. Its shells take time to land, so fire at structures and crowds. Cannot fire at anything close: guard it.' },
   /* Kiln Company */
-  stoker:    { job: 'foot', f: 1, role: 'rifle', pick: 2, name: 'Stoker',    cat: 'i', from: 'muster', hp: 77,  speed: 1.5, r: 0.21, armor: 'soft',  cost: 120,  time: 4.5, sight: 6,
+  stoker:    { job: 'foot', f: 1, role: 'rifle', pick: 2, name: 'Stoker',    cat: 'i', from: 'muster', hp: 82,  speed: 1.5, r: 0.21, armor: 'soft',  cost: 120,  time: 4.5, sight: 6,
                wpn: { kind: 'bullet', dmg: 14, cd: 0.75, range: 3.5, air: true }, info: 'Tough crew with a scattergun. Short reach.',
                tip: 'Your basic soldier. Sturdier than the rifle crews of other factions, but must get closer.' },
   boltman:   { job: 'flak', f: 1, pick: 1.5, name: 'Boltman',   cat: 'i', from: 'muster', hp: 75,  speed: 1.4, r: 0.21, armor: 'soft',  cost: 270,  time: 6.5, sight: 6.5,
@@ -191,7 +199,7 @@ SF.U = {
   ram:       { job: 'scout', f: 1, pick: 1.2, name: 'Ram',       cat: 'v', from: 'dock',   hp: 255, speed: 2.8, r: 0.34, armor: 'heavy', cost: 450,  time: 7,  sight: 7, turret: true,
                wpn: { kind: 'bullet', dmg: 14, cd: 0.4, range: 4, air: true }, info: 'Armoured scout. Good against crews.',
                tip: 'Not the fastest scout but the toughest. Explores, finds treasure chests and mows down crews.' },
-  anvil:     { job: 'tank', f: 1, pick: 3, name: 'Anvil',     cat: 'v', from: 'dock',   hp: 540, speed: 1.9, r: 0.44, armor: 'heavy', cost: 900,  time: 11, sight: 6.5, turret: true,
+  anvil:     { job: 'tank', f: 1, pick: 3, name: 'Anvil',     cat: 'v', from: 'dock',   hp: 540, speed: 1.9, r: 0.44, armor: 'heavy', cost: 850,  time: 11, sight: 6.5, turret: true,
                wpn: { kind: 'shell', dmg: 47, cd: 1.6, range: 5, splash: 0.7 }, info: 'Heavy battle tank for the front line.',
                tip: 'Beats any other tank of its price against vehicles and structures. Slow, and cannot shoot at aircraft.' },
   leviathan: { job: 'tank', f: 1, pick: 1.6, name: 'Leviathan', cat: 'v', from: 'dock',   hp: 1250, speed: 1.3, r: 0.55, armor: 'heavy', cost: 1700, time: 20, sight: 7, need: ['loft'], turret: true,
@@ -201,7 +209,7 @@ SF.U = {
                wpn: { kind: 'flak', dmg: 20, cd: 0.75, range: 4.6, air: true }, info: 'Interceptor. Hunts other aircraft.',
                tip: 'Your only aircraft. Quickly downs Kites, Kestrels and airships, and can hold off light vehicles.' },
   /* Drift Guild */
-  drifter:   { job: 'foot', f: 2, role: 'rifle', pick: 2, name: 'Drifter',   cat: 'i', from: 'muster', hp: 87,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 85,   time: 3.5, sight: 7,
+  drifter:   { job: 'foot', f: 2, role: 'rifle', pick: 2, name: 'Drifter',   cat: 'i', from: 'muster', hp: 77,  speed: 2.0, r: 0.19, armor: 'soft',  cost: 95,   time: 3.5, sight: 7,
                wpn: { kind: 'bullet', dmg: 9.4, cd: 0.5, range: 4.4, air: true }, info: 'Light, quick rifle crew. Good against crews.',
                tip: 'Your basic soldier. The cheapest and fastest of all rifle crews, but goes down quickly.' },
   skyhook:   { job: 'flak', f: 2, pick: 1.4, name: 'Skyhook',   cat: 'i', from: 'muster', hp: 62,  speed: 1.8, r: 0.19, armor: 'soft',  cost: 240,  time: 5.5, sight: 7,
@@ -225,10 +233,10 @@ SF.U = {
   dart:      { job: 'scout', f: 2, pick: 1, name: 'Dart',      cat: 'v', from: 'dock',   hp: 190, speed: 4.4, r: 0.32, armor: 'light', cost: 330,  time: 5.5, sight: 9, turret: true,
                wpn: { kind: 'bullet', dmg: 12, cd: 0.38, range: 4.5, air: true }, info: 'The fastest scout. Good against crews.',
                tip: 'Explores the map in no time, finds treasure chests and harasses crews and harvesters. Avoid battle tanks.' },
-  outrider:  { job: 'hunter', f: 2, pick: 1.6, name: 'Outrider',  cat: 'v', from: 'dock',   hp: 470, speed: 2.8, r: 0.4,  armor: 'light', cost: 590,  time: 9,  sight: 7, turret: true,
+  outrider:  { job: 'hunter', f: 2, pick: 1.6, name: 'Outrider',  cat: 'v', from: 'dock',   hp: 430, speed: 2.8, r: 0.4,  armor: 'light', cost: 630,  time: 9,  sight: 7, turret: true,
                wpn: { kind: 'pierce', dmg: 51, cd: 1.5, range: 6 }, info: 'Rail gun. Destroys vehicles.',
                tip: 'Outranges most tanks. Thinly armoured, so keep your distance. Cannot shoot at aircraft.' },
-  kestrel:   { job: 'fighter', f: 2, pick: 2, name: 'Kestrel',   cat: 'v', from: 'dock',   hp: 310, speed: 4.2, r: 0.38, armor: 'air',   cost: 770,  time: 9.5, sight: 9, fly: true,
+  kestrel:   { job: 'fighter', f: 2, pick: 2, name: 'Kestrel',   cat: 'v', from: 'dock',   hp: 285, speed: 4.2, r: 0.38, armor: 'air',   cost: 810,  time: 9.5, sight: 9, fly: true,
                wpn: { kind: 'flak', dmg: 44, cd: 0.95, range: 4.8, air: true }, info: 'Fast fighter. Rules the sky.',
                tip: 'Shoots down any aircraft and then harries vehicles. Stay away from anti-aircraft crews and towers.' },
   nimbus:    { job: 'bomber', f: 2, pick: 1.1, name: 'Nimbus',    cat: 'v', from: 'dock',   hp: 850, speed: 1.6, r: 0.55, armor: 'air',   cost: 1600, time: 17, sight: 7, need: ['loft'], fly: true,
@@ -247,11 +255,12 @@ SF.WILD = {
               wpn: { kind: 'bullet', dmg: 26, cd: 1.3, range: 6.5, air: true }, info: 'Hunts the animals, belongs to nobody and shoots at troops that enter its ground. Leaves harvesters alone. Its cache holds 300 salt.' },
   /* only in matches that switch it on; Sim.stepDragon says what it does */
   dragon:   { name: 'Dragon', hp: 8000, speed: 2.3, run: 3, r: 0.8, sight: 9, bounty: 10000, fly: true, armor: 'scale',
-              wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 10,000 salt.' }
+              wpn: { kind: 'fire', dmg: 60, cd: 3, range: 3.4, splash: 1.2, air: true }, info: 'Circles the map at random and sets fire to whatever it passes. Only weapons that reach aircraft can hurt it, and it takes many of them, because it flies off to lick its wounds before it is beaten. Its hoard holds 10,000 salt. Now and then it sleeps in a nest hidden far from every base: a spy who reaches it there tames the dragon and flies it for you.' }
 };
 /* flee: shares of its health at which it breaks off and flies far away. first: seconds until a dragon arrives; again: until another comes after one was shot down; both [least, most].
+   out: seconds on the wing before it heads for its nest; nest: share of its time it sleeps there; tame: seconds a spy needs beside the sleeping dragon.
    burn: seconds a fire lasts, dps: its damage per second to everything on the ground within r tiles */
-SF.DRAGON = { flee: [0.7, 0.4], first: [150, 240], again: [300, 420], burn: 11, dps: 11, r: 0.8 };
+SF.DRAGON = { flee: [0.7, 0.4], first: [150, 240], again: [300, 420], out: [85, 130], nest: 0.3, tame: 6, burn: 11, dps: 11, r: 0.8 };
 for (const k in SF.WILD) SF.U[k] = Object.assign({ f: -1, wild: true, cat: 'i', armor: 'soft', cost: 0 }, SF.WILD[k]);
 /* the rally point a new unit goes to: i crews on foot, v vehicles, a aircraft; harvesters and base vehicles stay at home */
 SF.sort = ty => { const d = SF.U[ty]; return d.cargo || d.founds ? '' : d.fly ? 'a' : d.cat; };
@@ -274,6 +283,7 @@ SF.MUL = {
   arc:    { soft: 1,    light: 1.1, heavy: 0.9,  struct: 0.5,  air: 1.1, scale: 0.7 },
   bomb:   { soft: 1,    light: 0.9, heavy: 0.8,  struct: 1.3,  air: 0, scale: 0 },
   fire:   { soft: 1.2,  light: 0.8, heavy: 0.4,  struct: 0.9,  air: 0.7, scale: 0 },
+  nuke:   { soft: 1.2,  light: 1,   heavy: 0.8,  struct: 1,    air: 0.8, scale: 0.6 },
   bite:   { soft: 1,    light: 0.7, heavy: 0.35, struct: 0,    air: 0, scale: 0 } /* horns and teeth */
 };
 

@@ -18,8 +18,8 @@
   SF.blit = function (g, n, o, f, x, y, z) { const m = SF.SHEETS[n], k = z / m.ppu, s = sheet(n, o); if (s) g.drawImage(s, f % m.cols * m.fw, (f / m.cols | 0) * m.fh, m.fw, m.fh, x - m.ox * k, y - m.oy * k, m.fw * k, m.fh * k); };
   /* nearest pre-rendered heading plus a small residual turn, so rotation stays smooth */
   SF.blitDir = function (g, n, o, a, x, y, z, pose, flat) { const m = SF.SHEETS[n], N = m.n === 80 ? 16 : 32, q = a / TAU * N, f = Math.round(q), i = ((f % N) + N) % N + (pose || 0) * N, r = N === 16 && n !== 'dragon' || flat ? 0 : (q - f) / N * TAU; if (!r) return SF.blit(g, n, o, i, x, y, z); g.save(); g.translate(x, y); g.rotate(r); SF.blit(g, n, o, i, 0, 0, z); g.restore(); };
-  SF.drawBld = function (g, type, o, x, y, z, t, ang, powered) { /* x,y: footprint centre */
-    SF.blit(g, type, o, SF.SHEETS[type].n === 12 ? Math.floor(t * 15) % 12 : 0, x, y, z); const d = SF.B[type]; if (d.role === 'loft') SF.blitDir(g, type + '_t', o, powered ? t * 0.7 : 0.6, x, y, z, 0, true); else if (d.turret) SF.blitDir(g, type + '_t', o, ang, x, y, z, 0, true); };
+  SF.drawBld = function (g, type, o, x, y, z, t, ang, powered, load) { /* x,y: footprint centre; load: how far a silo's missile is, 0 to 1 */
+    SF.blit(g, type, o, SF.SHEETS[type].n === 12 ? Math.floor(t * 15) % 12 : SF.SHEETS[type].n === 3 ? load >= 1 ? 2 : load > 0.6 ? 1 : 0 : 0, x, y, z); const d = SF.B[type]; if (d.role === 'loft') SF.blitDir(g, type + '_t', o, powered ? t * 0.7 : 0.6, x, y, z, 0, true); else if (d.turret) SF.blitDir(g, type + '_t', o, ang, x, y, z, 0, true); };
 
   /* ---------------- faction flags ---------------- */
   const EMBLEM = [ /* lighthouse over waves, flame in a kiln arch, wings */

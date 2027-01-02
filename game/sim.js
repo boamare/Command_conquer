@@ -27,7 +27,7 @@
         this.addUnit(i, SF.FACTIONS[f].scout, x + 0.5 + sx * 3.4, y + 0.5 + sy * 3.4);
       }
       { const L = ['rush', 'fort', 'trade', 'raid']; for (let i = 3; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } let i = 0; for (const w of this.owners) if (w.ai) w.ai.style = L[i++ % 4]; }
-      this.wild = []; this.wildN = 0; this.hunters = 0; this.settle(); this.dragon = o.dragon ? this.tick + this.wait(SF.DRAGON.first) : 0; /* the tick a dragon arrives; 0: never */
+      this.wild = []; this.wildN = 0; this.hunters = 0; this.nest = null; if (o.dragon) this.hide(); this.settle(); this.dragon = o.dragon ? this.tick + this.wait(SF.DRAGON.first) : 0; /* the tick a dragon arrives; 0: never */
       this.storm = null; this.sky = o.sky ? this.tick + this.wait(SF.SKY.first) : 0; /* the tick the next storm begins; 0: always calm */
       /* everything a replay needs: how the match began, and every order since */
       this.log = o.demo ? null : { v: SF.VERSION, o: { size: o.size, seed: o.seed, enemies: o.enemies, credits: o.credits, diff: o.diff, land: o.land, dragon: !!o.dragon, sky: !!o.sky, wild: !!o.wild, factions: (o.factions || []).slice(), humans: o.humans, me: o.me }, c: [] };
@@ -42,12 +42,12 @@
     /* explored tiles of one player; every device tracks all human players because building rules depend on it */
     explored(o) { return this.exps[o] || (this.exps[o] = new Uint8Array(this.N * this.N)); }
     save() {
-      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon', 'sky', 'storm', 'log', 'title']) o[k] = this[k];
+      const o = {}; for (const k of ['N', 'seed', 'tick', 'nextId', 'units', 'blds', 'shots', 'over', 'diff', 'owners', 'rs', 'chests', 'land', 'powers', 'hist', 'wild', 'wildN', 'hunters', 'wrecks', 'fires', 'dragon', 'nest', 'sky', 'storm', 'log', 'title']) o[k] = this[k];
       o.ter = Array.from(this.ter); o.bloom = Array.from(this.bloom, v => Math.round(v)); o.bloomMax = Array.from(this.bloomMax); o.gold = Array.from(this.gold); o.exp = Array.from(this.exp); o.v = 1;
       return JSON.stringify(o);
     }
     load(s) {
-      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; this.sky = o.sky || 0; this.storm = o.storm || null; this.title = o.title || ''; this.log = o.log && o.log.v === SF.VERSION ? o.log : null; if (this.log) this.log.c.push([this.tick, -1]); /* a saved match goes on slightly rounded, so a replay has to take the same step */ delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
+      const o = JSON.parse(s); Object.assign(this, o); this.ter = Uint8Array.from(o.ter); this.bloom = Float32Array.from(o.bloom); this.bloomMax = Float32Array.from(o.bloomMax); this.gold = Uint8Array.from(o.gold || new Array(o.ter.length).fill(0)); this.chests = o.chests || []; this.land = o.land || 0; this.powers = o.powers || []; this.hist = o.hist || []; this.wild = o.wild || []; this.wildN = o.wildN || 0; this.hunters = o.hunters || 0; this.wrecks = o.wrecks || []; this.fires = o.fires || []; this.dragon = o.dragon || 0; this.nest = o.nest || null; this.sky = o.sky || 0; this.storm = o.storm || null; this.title = o.title || ''; this.log = o.log && o.log.v === SF.VERSION ? o.log : null; if (this.log) this.log.c.push([this.tick, -1]); /* a saved match goes on slightly rounded, so a replay has to take the same step */ delete this.exp; if (this.rs === undefined) this.rs = this.seed | 0; this.me = 0; this.mp = false; for (const w of this.owners) { if (w.f === undefined) w.f = 0; w.charge = w.charge || 0; w.stat.by = w.stat.by || {}; w.rally = w.rally || {}; } /* saves from older versions */
       this.init(); this.exp.set(o.exp); for (const u of this.units.concat(this.wild)) this.byId.set(u.id, u); for (const b of this.blds) { this.byId.set(b.id, b); this.stamp(b, b.id); } this.vision();
     }
     /* what loading a saved match does, in place */
@@ -82,7 +82,8 @@
     count(o, role) { let n = 0; for (const b of this.blds) if (b.o === o && B[b.type].role === role) n++; return n; }
     kind(o, role) { return SF.kind(this.owners[o].f, role); }
     armyCount(o) { let n = 0; for (const u of this.units) if (u.o === o) n++; return n; }
-    power(o) { let s = 0, u = 0; for (const b of this.blds) if (b.o === o) { const p = B[b.type].power; if (p > 0) s += p * (0.4 + 0.6 * b.hp / b.max) * (1 + SF.LEVEL.power * (b.lv || 0)); else u -= p; } return { sup: Math.round(s), use: u, low: u > Math.round(s) }; }
+    /* calm: what it would be without the storm */
+    power(o, calm) { let s = 0, u = 0; for (const b of this.blds) if (b.o === o) { const p = B[b.type].power; if (p > 0) s += p * (0.4 + 0.6 * b.hp / b.max) * (1 + SF.LEVEL.power * (b.lv || 0)); else u -= p; } const w = !calm && this.weather(); if (w) s *= w.power; return { sup: Math.round(s), use: u, low: u > Math.round(s) }; }
 
     /* ---------- commands ---------- */
     unlocked(o, type) {
@@ -96,7 +97,7 @@
     /* why an order for this type would be refused, or null */
     refuse(o, type) {
       const ow = this.owners[o], isB = !!B[type], d = isB ? B[type] : U[type], q = ow.q[isB ? 'b' : d.cat];
-      if (this.unlocked(o, type)) return 'locked'; if (ow.credits < d.cost) return 'funds';
+      if (this.unlocked(o, type)) return 'locked'; if (d.role === 'silo' && this.has(o, 'silo')) return 'one'; if (ow.credits < d.cost) return 'funds';
       if (isB && (q.length >= 1 || ow.ready)) return 'busy'; if (q.length >= 12) return 'full';
       return !isB && this.armyCount(o) + ow.q.i.length + ow.q.v.length >= SF.UNIT_CAP ? 'cap' : null;
     }
@@ -114,6 +115,7 @@
     obstacle(o, type, x, y, skip) {
       const d = B[type], N = this.N; if (x < 1 || y < 1 || x + d.w > N - 1 || y + d.h > N - 1) return 'edge';
       for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) { const k = j * N + i; if (this.owners[o].human && !this.explored(o)[k]) return 'dark'; if (this.occ[k]) return 'built'; if (this.blocked[k]) return 'ground'; if (this.ter[k] === 4) return 'hill'; if (this.ter[k] === 5) return 'bridge'; if (this.bloomMax[k] > 0) return 'bloom'; }
+      const H = this.nest; if (H && H.x > x - 1.3 && H.x < x + d.w + 1.3 && H.y > y - 1.3 && H.y < y + d.h + 1.3) return 'nest';
       for (const u of this.units) if (u.o !== o && u !== skip && !U[u.type].fly && u.x > x && u.x < x + d.w && u.y > y && u.y < y + d.h) return 'units';
       return null;
     }
@@ -221,6 +223,8 @@
         case 'repair': if (b && b.bld) b.repair = !b.repair; break;
         case 'upgrade': if (b && b.bld) this.upgrade(b); break;
         case 'power': if (at) this.unleash(o, c.x, c.y); break;
+        case 'nuke': if (at) this.launch(o, c.x, c.y); break;
+        case 'tame': if (this.nest) for (const u of us()) if (U[u.type].spy) { this.setMove(u, 'nest', this.nest.x, this.nest.y); u.ord.t = 0; } break;
         case 'rally': if (c.t === 'i' || c.t === 'v' || c.t === 'a') { if (at) ow.rally[c.t] = [c.x, c.y]; else delete ow.rally[c.t]; } break; /* without a place: no point any more */
         case 'post': if (c.i === 0 || c.i === 1 || c.i === 2) { ow.posts = ow.posts || [null, null, null]; ow.posts[c.i] = at ? [c.x, c.y] : null; } break;
         case 'defend': this.defend(o); break;
@@ -234,7 +238,7 @@
       }
     }
     /* fingerprint of the match state, compared between devices */
-    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); f(b.o); f(b.inf ? b.inf.t : 0); } if (this.storm) f(this.storm.from); f(this.sky); return h >>> 0; }
+    hash() { let h = this.tick ^ this.rs; const f = v => { h = Math.imul(h ^ (Math.round(v * 65536) | 0), 16777619); h ^= h >>> 13; }; for (const o of this.owners) { f(o.credits); f(o.charge); } for (const p of this.powers) { f(p.x); f(p.t); } for (const u of this.units) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const u of this.wild) { f(u.id); f(u.x); f(u.y); f(u.hp); } for (const p of this.fires) { f(p.x); f(p.y); } for (const b of this.blds) { f(b.id); f(b.hp); f(b.up || 0); f(b.o); f(b.inf ? b.inf.t : 0); f(b.load || 0); } if (this.storm) f(this.storm.from); f(this.sky); return h >>> 0; }
 
     /* ---------- path fields ---------- */
     field(gt) {
@@ -297,8 +301,20 @@
       if (this.powerCheck(o, x, y)) return false; const ow = this.owners[o], P = SF.POWER[ow.f], h = this.blds.find(b => b.o === o && B[b.type].role === 'anchor'), c = h ? [h.cx, h.cy] : ow.home; ow.charge = 0; ow.stat.powers = (ow.stat.powers || 0) + 1;
       const p = { k: P.k, o, x, y, a: M.atan(y - c[1], x - c[0]), t: this.tick }; this.powers.push(p); this.emit('power', { k: P.k, o, x, y, a: p.a, hits: this.units.concat(this.blds).filter(e => { const q = this.pos(e); return e.o !== o && M.hyp(q[0] - x, q[1] - y) < P.r + 1.5; }).map(e => e.o) }); return true;
     }
+    /* ---------- the atomic missile ---------- */
+    /* the silo of a player whose missile is furthest along, or undefined; its progress is b.load, so whoever takes the silo takes the missile */
+    silo(o) { let s; for (const b of this.blds) if (b.o === o && B[b.type].role === 'silo' && (!s || (b.load || 0) > (s.load || 0))) s = b; return s; }
+    launch(o, x, y) {
+      const b = this.silo(o); if (!b || !(b.load >= 1)) return false; b.load = 0; const ow = this.owners[o]; ow.stat.nukes = (ow.stat.nukes || 0) + 1;
+      this.powers.push({ k: 'nuke', o, x, y, x0: b.cx, y0: b.cy, a: 0, t: this.tick }); this.emit('launch', { o, x: b.cx, y: b.cy, tx: x, ty: y, hits: this.units.concat(this.blds).filter(e => { const q = this.pos(e); return M.hyp(q[0] - x, q[1] - y) < SF.NUKE.r + 1.5; }).map(e => e.o) }); return true;
+    }
+    detonate(p) {
+      const K = SF.NUKE, src = { type: 'power', o: p.o, bld: true, cx: p.x, cy: p.y, hp: 0 }; this.emit('nuke', { o: p.o, x: p.x, y: p.y });
+      for (const e of this.units.concat(this.wild, this.blds)) if (e.hp > 0) { const d = this.dist(p, e); if (d < K.r) this.damage(e, K.dmg * (d < K.r / 2 ? 1 : 1 - 1.5 * (d / K.r - 0.5)), 'nuke', src); }
+      for (let i = 0; i < 26; i++) { const a = this.rand() * 6.2831, r = Math.sqrt(this.rand()) * K.r * 0.85; this.ignite(p.x + M.cos(a) * r, p.y + M.sin(a) * r); }
+    }
     stepPowers() {
-      const keep = []; for (const p of this.powers) { const P = SF.POWER.find(q => q.k === p.k), t = this.tick - p.t; if (p.k === 'shield') { if (t < P.last * TK && this.owners[p.o].alive) keep.push(p); continue; }
+      const keep = []; for (const p of this.powers) { if (p.k === 'nuke') { const t = this.tick - p.t; if (t === SF.NUKE.fly * TK) this.detonate(p); if (t < (SF.NUKE.fly + SF.NUKE.glow) * TK) keep.push(p); continue; } const P = SF.POWER.find(q => q.k === p.k), t = this.tick - p.t; if (p.k === 'shield') { if (t < P.last * TK && this.owners[p.o].alive) keep.push(p); continue; }
         const s = t - Math.round(P.warn * TK); if (s < 0) { keep.push(p); continue; } const i = s / P.gap; if (s % P.gap === 0 && i < P.n) { let x, y, x0, y0, n;
           if (p.k === 'barrage') { const a = this.rand() * 6.2831, r = Math.sqrt(this.rand()) * P.r; x = p.x + M.cos(a) * r; y = p.y + M.sin(a) * r; x0 = x - M.cos(p.a) * 7; y0 = y - M.sin(p.a) * 7; n = 16; }
           else { const d = (i / (P.n - 1) - 0.5) * P.len; x = p.x + M.cos(p.a) * d + (this.rand() - 0.5) * 0.7; y = p.y + M.sin(p.a) * d + (this.rand() - 0.5) * 0.7; x0 = x - M.cos(p.a) * 1.2; y0 = y - M.sin(p.a) * 1.2; n = 9; }
@@ -313,11 +329,12 @@
       let best = null, bs = INF; const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y;
       for (const e of this.units) { if (e.o === s.o || Math.abs(e.x - x) > range + 1 || Math.abs(e.y - y) > range + 1 || !this.canHit(w, e)) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min) || (U[e.type].spy && d > SF.SPY.seen)) continue;
         const sc = d + (U[e.type].wpn ? 0 : 2.5) - SF.MUL[w.kind][U[e.type].armor] * 3; if (sc < bs) { bs = sc; best = e; } }
-      for (const e of this.wild) if (e.type === 'dragon' && w.air) { const d = this.dist(s, e); if (d <= range && d <= this.reach(s, w) && d + 1 < bs) { bs = d + 1; best = e; } } /* shot at on sight, but never chased from afar */ else if (e.mad > this.tick && e.foe === s.o && this.canHit(w, e)) { const d = this.dist(s, e); if (d <= range && !(w.min && d < w.min) && d < bs) { bs = d; best = e; } }
+      for (const e of this.wild) if (e.type === 'dragon' && w.air) { if (e.rest > this.tick) continue; /* let sleeping dragons lie */ const d = this.dist(s, e); if (d <= range && d <= this.reach(s, w) && d + 1 < bs) { bs = d + 1; best = e; } } /* shot at on sight, but never chased from afar */ else if (e.mad > this.tick && e.foe === s.o && this.canHit(w, e)) { const d = this.dist(s, e); if (d <= range && !(w.min && d < w.min) && d < bs) { bs = d; best = e; } }
       for (const e of this.blds) { if (e.o === s.o) continue; const d = this.dist(s, e); if (d > range || (w.min && d < w.min)) continue; const sc = d + (B[e.type].turret || w.kind === 'charge' || w.kind === 'bomb' ? 0 : 6); if (sc < bs) { bs = sc; best = e; } }
       return best;
     }
     fire(s, w, e) {
+      if (w.kind === 'fire') { const q = this.pos(e); this.breathe(s, q[0], q[1], M.cos(s.ang), M.sin(s.ang)); return; }
       const x = s.bld ? s.cx : s.x, y = s.bld ? s.cy : s.y, p = this.pos(e), a = s.bld ? s.ang : (U[s.type].turret ? s.ta : s.ang), dmg = w.dmg * (1 + (s.rank || 0) * SF.RANK.dmg + (s.lv || 0) * SF.LEVEL.dmg), m = s.bld ? 0.4 : U[s.type].r;
       const fx = x + M.cos(a) * m, fy = y + M.sin(a) * m; s.cd = w.cd * (0.92 + this.rand() * 0.16); s.fired = this.tick;
       this.emit('fire', { s: s.type, tf: !e.bld && !!U[e.type].fly, k: w.kind, x: fx, y: fy, tx: p[0], ty: p[1], a, o: s.o });
@@ -337,8 +354,13 @@
       if (e.hp <= 0) {
         this.emit('die', { ang: e.ang, x: p[0], y: p[1], o: e.o, bld: !!e.bld, type: e.type });
         ow.stat.lost++; this.book(e.o, e.type).l++; if (from) from.k++; if (src && src.o >= 0 && src.o !== e.o) { const st = this.owners[src.o].stat; if (e.bld) st.razed++; else st.kills++; if (!src.bld) { src.kills += e.bld ? 2 : (U[e.type].cost > 600 ? 2 : 1); let r = 0; while (SF.RANKS[r + 1] && src.kills >= SF.RANKS[r + 1].at) r++; if (r > src.rank) { src.rank = r; this.emit('rank', { x: src.x, y: src.y, o: src.o, type: src.type, r }); } } }
-        if (e.bld) this.removeBld(e); else this.byId.delete(e.id);
+        if (e.bld) this.removeBld(e); else this.byId.delete(e.id); if (e.type === 'dragon') this.slay(e, src);
       }
+    }
+    /* a dragon, wild or tamed, is dead: whoever did it gets its hoard, and another one comes later */
+    slay(e, src) {
+      this.dragon = this.tick + this.wait(SF.DRAGON.again); this.emit('slain', { x: e.x, y: e.y, o: src ? src.o : -1 }); const ow = src && src.o !== e.o && this.owners[src.o]; if (!ow) return;
+      ow.stat.dragons = (ow.stat.dragons || 0) + 1; if (e.o >= 0 && ow.alive) { ow.credits += U.dragon.bounty; this.emit('bounty', { o: src.o, x: e.x, y: e.y, n: U.dragon.bounty, type: 'dragon' }); }
     }
     /* ---------- spies ---------- */
     /* does player o notice this unit? Everybody else's spies go unnoticed until they come close */
@@ -383,7 +405,7 @@
     /* somebody hurt an animal or a trapper */
     disturb(e, src) {
       const at = src ? this.pos(src) : [e.x, e.y];
-      if (e.hp <= 0) { this.emit('die', { ang: e.ang, x: e.x, y: e.y, o: -1, type: e.type }); this.byId.delete(e.id); if (e.type === 'dragon') { this.dragon = this.tick + this.wait(SF.DRAGON.again); this.emit('slain', { x: e.x, y: e.y, o: src ? src.o : -1 }); if (src && this.owners[src.o]) { const q = this.owners[src.o].stat; q.dragons = (q.dragons || 0) + 1; } } const b = U[e.type].bounty, ow = src && this.owners[src.o]; if (b && ow && ow.alive) { ow.credits += b; this.emit('bounty', { o: src.o, x: e.x, y: e.y, n: b, type: e.type }); } }
+      if (e.hp <= 0) { this.emit('die', { ang: e.ang, x: e.x, y: e.y, o: -1, type: e.type }); this.byId.delete(e.id); if (e.type === 'dragon') this.slay(e, src); const b = U[e.type].bounty, ow = src && this.owners[src.o]; if (b && ow && ow.alive) { ow.credits += b; this.emit('bounty', { o: src.o, x: e.x, y: e.y, n: b, type: e.type }); } }
       else if (U[e.type].wpn && src && src.o >= 0) { e.mad = this.tick + 12 * TK; e.foe = src.o; if (src.id) e.prey = src.id; }
       if (U[e.type].bite) { /* the herd turns on whoever stands close by, and runs from artillery, aircraft and trappers; a wounded animal runs in any case */
         const near = src && src.o >= 0 && !src.bld && !U[src.type].fly && src.hp > 0 && this.dist(e, src) < 9; if (near) this.enrage(e, src); for (const v of this.wild) if (v.hp > 0 && v.herd === e.herd && (!near || v.hp < v.max * 0.3)) this.flee(v, at[0], at[1]); }
@@ -453,27 +475,48 @@
       for (const e of this.units.concat(this.wild)) if (e.hp > 0) { const d = this.dist(at, e); if (d < w.r) this.damage(e, w.dmg * (1 - 0.5 * d / w.r), 'arc', null); } for (const b of this.blds.slice()) if (this.dist(at, b) < 0.4) this.damage(b, w.dmg, 'arc', null);
     }
     wait(r) { return Math.floor((r[0] + this.rand() * (r[1] - r[0])) * TK); }
-    arrive() { const N = this.N, a = this.rand() * (N - 6) + 3, s = Math.floor(this.rand() * 4), u = this.addWild('dragon', 1, 1, -99); [u.x, u.y] = s === 0 ? [1, a] : s === 1 ? [N - 1, a] : s === 2 ? [a, 1] : [a, N - 1]; u.px = u.x; u.py = u.y; u.ang = u.ta = M.atan(N / 2 - u.y, N / 2 - u.x); u.cd = 4; this.emit('dragon', {}); }
-    /* It never stops: it glides from one random place to the next, about every other time over the structures of a player drawn by lot,
+    arrive() { const N = this.N, a = this.rand() * (N - 6) + 3, s = Math.floor(this.rand() * 4), u = this.addWild('dragon', 1, 1, -99); [u.x, u.y] = s === 0 ? [1, a] : s === 1 ? [N - 1, a] : s === 2 ? [a, 1] : [a, N - 1]; u.px = u.x; u.py = u.y; u.ang = u.ta = M.atan(N / 2 - u.y, N / 2 - u.x); u.cd = 4; u.rest = 0; this.airborne(u); this.emit('dragon', {}); }
+    airborne(u) { u.left = this.tick; u.back = this.tick + this.wait(SF.DRAGON.out); }
+    /* The nest: a spot one can walk to, as far as possible from every base and about equally far from all of them, tucked in between ridges or at the edge of the map. */
+    hide() {
+      const N = this.N, h = this.freeNear(...this.owners[0].home), ok = new Set(this.around(h[0], h[1], N * N)); let best = null, bs = -INF;
+      for (let y = 3; y < N - 3; y++) for (let x = 3; x < N - 3; x++) { let free = true, rock = 0; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const k = (y + j) * N + x + i, near = Math.abs(i) < 2 && Math.abs(j) < 2; if (near && (!ok.has(k) || this.ter[k] > 1 || this.bloomMax[k] > 0)) free = false; else if (this.blocked[k]) rock++; }
+        if (!free || this.chests.some(c => M.hyp(c.x - x, c.y - y) < 2.5)) continue; const D = this.owners.map(o => M.hyp(o.home[0] - x, o.home[1] - y)), a = Math.min(...D), s = a - 0.5 * (Math.max(...D) - a) * (D.length < 3 ? 1 : 0.4) + Math.min(rock, 14) * 0.45 + (Math.min(x, y, N - x, N - y) < 7 ? 2 : 0) + this.rand() * 4; if (s > bs) { bs = s; best = [x + 0.5, y + 0.5]; } }
+      this.nest = best && { x: best[0], y: best[1] };
+    }
+    /* the wild dragon while it sleeps in its nest, or undefined */
+    asleep() { return this.nest ? this.wild.find(u => u.type === 'dragon' && u.hp > 0 && u.rest > this.tick) : undefined; }
+    /* a spy on its way to the nest: it waits there unseen until the dragon sleeps, then needs a few seconds beside it */
+    stepNest(u, o) {
+      const H = this.nest, stop = () => { u.ord = { k: 'idle' }; u.post = [u.x, u.y]; }; if (!H) { stop(); return; }
+      if (M.hyp(H.x - u.x, H.y - u.y) > 1.2) { if (this.go(u, H.x, H.y, o.gt)) { stop(); return; } if (this.tick % 20 === u.id % 20) { const m = M.hyp(u.x - (u.lx || 0), u.y - (u.ly || 0)); u.lx = u.x; u.ly = u.y; u.stuck = m < 0.15 ? u.stuck + 1 : 0; if (u.stuck > 12) stop(); } return; }
+      const d = this.asleep(); if (!o.at) { o.at = 1; this.emit('nest', { o: u.o, x: H.x, y: H.y, in: !!d }); } if (!d) { o.t = 0; return; } o.t += DT; if (o.t < SF.DRAGON.tame) return;
+      u.hp = 0; this.byId.delete(u.id); this.wild = this.wild.filter(w => w !== d); this.byId.delete(d.id); const n = this.addUnit(u.o, 'dragon', d.x, d.y), st = this.owners[u.o].stat; n.hp = d.hp; n.ang = n.ta = d.ang; st.tamed = (st.tamed || 0) + 1; this.emit('tamed', { o: u.o, x: n.x, y: n.y });
+    }
+    /* On the wing it never stops: it glides from one random place to the next, about every other time over the structures of a player drawn by lot,
        and breathes fire on whatever comes before its nose. Whoever hurts it is hunted for a while. */
     stepDragon(u) {
       const T = this.tick, d = U.dragon, N = this.N; u.px = u.x; u.py = u.y; u.mv = 1; if (u.cd > 0) u.cd -= DT; if (u.hp < u.max && T - u.hit > 20 * TK) u.hp = Math.min(u.max, u.hp + u.max * 0.004 * DT);
+      const H = this.nest;
+      if (u.rest) { if (T < u.rest && T - u.hit > 2) { u.x += (H.x - u.x) * 0.12; u.y += (H.y - u.y) * 0.12; u.mv = 0; return; } u.rest = 0; u.to = null; this.airborne(u); }
       const F = SF.DRAGON.flee, k = F.filter(q => u.hp < u.max * q).length; if (k > (u.fled || 0)) { /* hurt: away to the far side */ u.mad = 0; u.shy = T + 12 * TK; u.next = u.shy; const x = u.x < N / 2 ? N - 3 : 3, y = u.y < N / 2 ? N - 3 : 3; u.to = this.rand() < 0.5 ? [x, y] : this.rand() < 0.5 ? [x, u.y] : [u.x, y]; } u.fled = k; const shy = u.shy > T;
       let prey = !shy && u.mad > T ? this.byId.get(u.prey) : null; if (prey && (prey.hp <= 0 || this.dist(u, prey) > 12)) prey = null;
       if (!u.to || T > u.next || M.hyp(u.to[0] - u.x, u.to[1] - u.y) < 1.5) { u.to = [2 + this.rand() * (N - 4), 2 + this.rand() * (N - 4)]; u.next = T + 22 * TK; if (this.rand() < 0.5) { const L = this.owners.filter(o => o.alive), o = L[Math.floor(this.rand() * L.length)], b = o && this.blds.filter(q => q.o === o.id); if (b && b.length) { const q = b[Math.floor(this.rand() * b.length)]; u.to = [q.cx, q.cy]; } } }
+      const homing = H && !shy && u.mad <= T && T >= u.back; if (homing) { u.to = [H.x, H.y]; u.next = T + 22 * TK; if (M.hyp(H.x - u.x, H.y - u.y) < 1.6) { u.rest = T + Math.min(75 * TK, Math.round((T - u.left) * SF.DRAGON.nest / (1 - SF.DRAGON.nest))); return; } }
       const g = prey ? this.pos(prey) : u.to, L = M.hyp(g[0] - u.x, g[1] - u.y), a = L < 1.2 ? 0 : angDiff(u.ang, M.atan(g[1] - u.y, g[0] - u.x)), v = (shy ? d.run * 1.25 : prey ? d.run : d.speed) * DT; u.ang += Math.max(-0.08, Math.min(0.08, a)); u.ta = u.ang; const cx = M.cos(u.ang), cy = M.sin(u.ang); u.x = Math.max(0.5, Math.min(N - 0.5, u.x + cx * v)); u.y = Math.max(0.5, Math.min(N - 0.5, u.y + cy * v));
-      if (shy || u.cd > 0 || T % 3) return; const x = u.x + cx * 2.1, y = u.y + cy * 2.1; let e = null, bd = 1.7; for (const q of this.units) if (q.hp > 0) { const D = M.hyp(q.x - x, q.y - y) - (q === prey ? 1 : 0); if (D < bd) { bd = D; e = q; } } if (!e) for (const b of this.blds) { const D = M.hyp(Math.max(b.x - x, 0, x - b.x - B[b.type].w), Math.max(b.y - y, 0, y - b.y - B[b.type].h)); if (D < Math.min(bd, 1.2)) { bd = D; e = b; } }
+      if (shy || homing || u.cd > 0 || T % 3) return; const x = u.x + cx * 2.1, y = u.y + cy * 2.1; let e = null, bd = 1.7; for (const q of this.units) if (q.hp > 0 && q.ord.k !== 'nest') { /* a spy hiding at the nest goes unnoticed */ const D = M.hyp(q.x - x, q.y - y) - (q === prey ? 1 : 0); if (D < bd) { bd = D; e = q; } } if (!e) for (const b of this.blds) { const D = M.hyp(Math.max(b.x - x, 0, x - b.x - B[b.type].w), Math.max(b.y - y, 0, y - b.y - B[b.type].h)); if (D < Math.min(bd, 1.2)) { bd = D; e = b; } }
       if (e && e.bld) this.breathe(u, Math.max(e.x + 0.3, Math.min(e.x + B[e.type].w - 0.3, x)), Math.max(e.y + 0.3, Math.min(e.y + B[e.type].h - 0.3, y)), cx, cy); else if (e) this.breathe(u, e.x, e.y, cx, cy); else if (this.rand() < 0.02) this.breathe(u, x, y, cx, cy);
     }
     breathe(u, x, y, cx, cy) {
-      const w = U.dragon.wpn; u.cd = w.cd * (0.8 + this.rand() * 0.8); u.fired = this.tick; this.emit('fire', { s: 'dragon', k: 'breath', x: u.x + cx * 1.2, y: u.y + cy * 1.2, tx: x, ty: y, a: u.ang, o: -1 }); const at = { x, y };
-      for (const v of this.units.concat(this.wild)) if (v !== u && v.hp > 0) { const D = this.dist(at, v); if (D < w.splash) this.damage(v, w.dmg * (1 - 0.5 * D / w.splash), 'fire', u); } for (const b of this.blds.slice()) if (this.dist(at, b) < 0.3) this.damage(b, w.dmg, 'fire', u);
-      for (let i = -1; i < 3; i++) { const k = i * 0.75, X = x + cx * k + (this.rand() - 0.5) * 0.5, Y = y + cy * k + (this.rand() - 0.5) * 0.5; this.ignite(X, Y); }
+      const w = U.dragon.wpn; u.cd = w.cd * (0.8 + this.rand() * 0.8); u.fired = this.tick; this.emit('fire', { s: 'dragon', k: 'breath', x: u.x + cx * 1.2, y: u.y + cy * 1.2, tx: x, ty: y, a: u.ang, o: u.o }); const at = { x, y }, own = e => u.o >= 0 && e.o === u.o;
+      for (const v of this.units.concat(this.wild)) if (v !== u && v.hp > 0 && !own(v)) { const D = this.dist(at, v); if (D < w.splash) this.damage(v, w.dmg * (1 - 0.5 * D / w.splash), 'fire', u); } for (const b of this.blds.slice()) if (!own(b) && this.dist(at, b) < 0.3) this.damage(b, w.dmg, 'fire', u);
+      for (let i = -1; i < 3; i++) { const k = i * 0.75, X = x + cx * k + (this.rand() - 0.5) * 0.5, Y = y + cy * k + (this.rand() - 0.5) * 0.5; this.ignite(X, Y, u.o); }
     }
-    ignite(x, y) { if (x < 0 || y < 0 || x >= this.N || y >= this.N || this.ter[this.tileOf(x, y)] === 3 || this.fires.length > 80) return; this.fires.push({ x, y, t: this.tick + Math.round(SF.DRAGON.burn * (0.8 + this.rand() * 0.4) * TK) }); }
-    /* everything on the ground beside a fire burns, once however many fires there are; the flames have no friends */
+    /* o: the player whose tamed dragon lit it; that fire spares their own side */
+    ignite(x, y, o) { if (x < 0 || y < 0 || x >= this.N || y >= this.N || this.ter[this.tileOf(x, y)] === 3 || this.fires.length > 80) return; this.fires.push({ x, y, o: o >= 0 ? o : -1, t: this.tick + Math.round(SF.DRAGON.burn * (0.8 + this.rand() * 0.4) * TK) }); }
+    /* everything on the ground beside a fire burns, once however many fires there are; only the flames of a tamed dragon know friends */
     stepFires() {
-      const T = this.tick, R = SF.DRAGON.r, F = this.fires = this.fires.filter(f => f.t > T), h = SF.DRAGON.dps * 0.5; if (!F.length || T % 10) return; const near = e => F.some(f => Math.abs(f.x - (e.bld ? e.cx : e.x)) < 3 && Math.abs(f.y - (e.bld ? e.cy : e.y)) < 3 && this.dist(f, e) < (e.bld ? 0.2 : R));
+      const T = this.tick, R = SF.DRAGON.r, F = this.fires = this.fires.filter(f => f.t > T), h = SF.DRAGON.dps * 0.5; if (!F.length || T % 10) return; const near = e => F.some(f => !(f.o >= 0 && f.o === e.o) && Math.abs(f.x - (e.bld ? e.cx : e.x)) < 3 && Math.abs(f.y - (e.bld ? e.cy : e.y)) < 3 && this.dist(f, e) < (e.bld ? 0.2 : R));
       for (const e of this.units.concat(this.wild)) if (e.hp > 0 && !U[e.type].fly && near(e)) this.damage(e, h, 'fire', null); for (const b of this.blds.slice()) if (near(b)) this.damage(b, h, 'fire', null);
     }
 
@@ -503,6 +546,7 @@
       if (b.repair) { if (b.hp >= b.max) b.repair = false; else { const c = d.cost ? d.cost * 0.4 * (b.max * 0.04 * DT) / b.max : 0.3 * DT * 10; if (o.credits >= c) { o.credits -= c; b.hp = Math.min(b.max, b.hp + b.max * 0.04 * DT); } } }
       const m = SF.FACTIONS[o.f].mend.bld; if (m && b.hp < b.max && this.tick - b.hit > 8 * TK) b.hp = Math.min(b.max, b.hp + b.max * m * DT);
       if (b.up) { b.up += DT * (this.pow[b.o] && this.pow[b.o].low ? 0.5 : 1) / Math.max(8, d.time * 1.5); if (b.up >= 1) { b.up = 0; b.lv = (b.lv || 0) + 1; const x = Math.round(d.hp * SF.LEVEL.hp); b.max += x; b.hp += x; this.emit('upgraded', { o: b.o, type: b.type, lv: b.lv, x: b.cx, y: b.cy }); } }
+      if (d.role === 'silo' && !((b.load || 0) >= 1)) { b.load = (b.load || 0) + DT * (this.pow[b.o] && this.pow[b.o].low ? 0.5 : 1) * (1 + SF.LEVEL.charge * (b.lv || 0)) / SF.NUKE.time; if (b.load >= 1) { b.load = 1; this.emit('armed', { o: b.o, x: b.cx, y: b.cy }); } }
       if (!d.wpn || this.tick - b.born < TK) return; const w = d.wpn, far = this.reach(b, w); if (b.cd > 0) { const y = w.kind === 'arc' && this.weather(); b.cd -= DT * (y && y.charge || 1); } if (d.grid && this.pow[b.o] && this.pow[b.o].low) { b.off = 1; return; } b.off = 0;
       let e = b.tid && this.byId.get(b.tid); if (e && (this.dist(b, e) > far || (w.min && this.dist(b, e) < w.min))) e = null; if (!e && (this.tick + b.id) % 5 === 0) e = this.acquire(b, w, far); b.tid = e ? e.id : 0;
       if (e) { const p = this.pos(e), want = M.atan(p[1] - b.cy, p[0] - b.cx), a = angDiff(b.ang, want); b.ang += Math.max(-0.35, Math.min(0.35, a)); if (Math.abs(a) < 0.3 && b.cd <= 0) this.fire(b, w, e); }
@@ -511,7 +555,7 @@
       const d = U[u.type], w = d.wpn, o = u.ord, far = w ? this.reach(u, w) : 0; if (u.cd > 0) u.cd -= DT; if (u.rank >= 2 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.012 * DT);
       const m = SF.FACTIONS[this.owners[u.o].f].mend[d.cat]; if (m && u.hp < u.max && this.tick - u.hit > 8 * TK) u.hp = Math.min(u.max, u.hp + u.max * m * DT);
       if (!d.fly && this.isBlocked(u.x, u.y)) { const p = this.freeNear(u.x, u.y), L = M.hyp(p[0] - u.x, p[1] - u.y) || 1; u.x += (p[0] - u.x) / L * 0.12; u.y += (p[1] - u.y) / L * 0.12; u.los = undefined; return; }
-      if (o.k === 'found') return this.stepFound(u, o); if (o.k === 'sneak') return this.stepSneak(u, o);
+      if (o.k === 'found') return this.stepFound(u, o); if (o.k === 'sneak') return this.stepSneak(u, o); if (o.k === 'nest') return this.stepNest(u, o);
       if (d.cargo && o.k === 'harvest') return this.stepRaker(u, d);
       if (d.heal) this.stepMend(u, d);
       let e = u.tid ? this.byId.get(u.tid) : null; if (!e) u.tid = 0;
@@ -583,12 +627,14 @@
       const N = this.N, me = this.me, v = this.vis.fill(0); const see = (E, mine, x, y, r) => { const r2 = r * r; for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(N - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(N - 1, x + r); i++) { const a = i + 0.5 - x, b = j + 0.5 - y; if (a * a + b * b <= r2) { E[j * N + i] = 1; if (mine) v[j * N + i] = 1; } } };
       const F = this.eyes(), track = o => o === me || this.owners[o].human;
       for (const u of this.units) if (track(u.o)) see(this.explored(u.o), u.o === me, u.x, u.y, (U[u.type].sight + (this.high(u) ? SF.HILL.sight : 0)) * F); for (const b of this.blds) if (track(b.o)) see(this.explored(b.o), b.o === me, b.cx, b.cy, (B[b.type].sight + 1) * F); for (const b of this.blds) if (b.inf && track(b.inf.o)) see(this.explored(b.inf.o), b.inf.o === me, b.cx, b.cy, B[b.type].sight * F); /* a spy inside reports what the structure sees */
+      for (const p of this.powers) if (p.k === 'nuke' && track(p.o) && this.tick - p.t > (SF.NUKE.fly - 1.5) * TK) see(this.explored(p.o), p.o === me, p.x, p.y, SF.NUKE.r);
       for (const b of this.blds) if (b.o !== me && !b.seen) { const d = B[b.type]; for (let y = b.y; y < b.y + d.h; y++) for (let x = b.x; x < b.x + d.w; x++) if (v[y * N + x]) b.seen = true; }
     }
     visible(x, y) { return this.vis[this.tileOf(x, y)] === 1; }
     eliminate(o) {
       if (!o.alive) return; o.alive = false; o.q = { b: [], i: [], v: [] }; o.ready = null; this.emit('fallen', { o: o.id });
-      for (const u of this.units) if (u.o === o.id) { u.hp = 0; this.byId.delete(u.id); this.emit('die', { x: u.x, y: u.y, o: u.o, type: u.type, ang: u.ang }); }
+      for (const u of this.units) if (u.o === o.id && u.type === 'dragon' && u.hp > 0) { const d = this.addWild('dragon', 1, 1, -99); d.x = d.px = u.x; d.y = d.py = u.y; d.ang = d.ta = u.ang; d.hp = u.hp; d.rest = 0; this.airborne(d); u.hp = 0; this.byId.delete(u.id); } /* a tamed dragon goes wild again */
+      for (const u of this.units) if (u.o === o.id && u.hp > 0) { u.hp = 0; this.byId.delete(u.id); this.emit('die', { x: u.x, y: u.y, o: u.o, type: u.type, ang: u.ang }); }
       for (const b of this.blds.slice()) if (b.o === o.id) { this.emit('die', { x: b.cx, y: b.cy, o: b.o, bld: true, type: b.type }); this.removeBld(b); }
       this.units = this.units.filter(u => u.hp > 0);
     }

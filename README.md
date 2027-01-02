@@ -67,6 +67,10 @@ goldbloom are drawn again. `SF.makeMap` still makes the familiar maps of the fou
 Each faction has one spy (`spy: true` in `SF.U`, rules in `SF.SPY`). It enters an enemy structure (`stepSneak`), works inside (`stepInside`) and turns it
 (`take`), unless armed crews of the owner stand beside it. `Sim.loot` lets a captured factory build the fighting units of its faction.
 
+The dragon's nest (`S.nest`) is placed by `Sim.hide`: walkable, far from every base. `SF.DRAGON.nest` is the share of its time the dragon sleeps there; a spy with the order
+`tame` takes it over (`stepNest`), and it becomes a unit of type `dragon`. Structures with the role `silo` (one per player) build a missile, `b.load` from 0 to 1; numbers are in
+`SF.NUKE`, the flight is an entry in `S.powers`, the blast is `Sim.detonate`.
+
 ## Storms and replays
 `SF.SKY` in `game/data.js` holds kinds, timing and effects of the storms; `stepSky` in `game/sim.js` runs them from the match's own random numbers,
 so every device in an online match sees the same weather.
@@ -92,6 +96,9 @@ deployments are off in `game/vercel.json`, so a release is a deliberate producti
 the same rooms; `#CODE` at the end of the address joins one directly. The title page (`game/home.js`, its moving pictures, ten in a shuffled order, in `game/hero.js`, rendered by `art/title-run.js`: story, factions, gallery with figures from `data.js`) links to `game/saltfront.apk`, a copy that
 `android/build.sh` puts there; `sh tests/apk.test.sh` fails if it is older than the game. So: build, test, commit, then deploy.
 
+Every release gets a new `SF.RELEASE` (`game/data.js`), a higher `versionCode` (`android/AndroidManifest.xml`) and an entry at the top of `game/changes.js`, the version log on the title page.
+`build.sh` carries the version into the app and the name of the download; `tests/apk.test.sh` fails if one of them is missing.
+
 ## Online play
 Two to four players choose Play online and enter the same code. Everyone picks a faction, player 1 picks the map and starts. Everyone needs the
 same version (`SF.VERSION` in `game/data.js`).
@@ -106,7 +113,7 @@ instead of stopping. The match menu shows the kind of connection and its delay. 
 ## Layout
 - `game/` - the game (plain JavaScript and canvas). `game/index.html` also runs in a desktop browser.
   `data.js` holds all unit and structure numbers, so it is the place to tune balance.
-- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes, `wild.js` animals and trapper, `ruins.js` burnt-out houses and vehicles and the dragon, `scenes.js` title pictures and gallery portraits in `game/pics/`) and the renderer that turns them into `game/sprites/`. To change the art, run
+- `art/` - 3D source models (three.js; `models.js` Tidewardens and nature, `factions.js` Kiln Company, `drift.js` Drift Guild, `lands.js` scenery of the other landscapes, `wild.js` animals and trapper, `ruins.js` burnt-out houses and vehicles and the dragon, `silo.js` missile, its three structures and the nest, `scenes.js` title pictures and gallery portraits in `game/pics/`) and the renderer that turns them into `game/sprites/`. To change the art, run
   `npm install` in `art/`, then `node art/render.js [name ...]` and `node android/icon.js`. three.js is not shipped in the app.
 - `android/` - fullscreen WebView host and `build.sh`, which produces `dist/saltfront.apk`.
 - `tests/run.sh` - headless simulation checks, including full computer-versus-computer matches.
