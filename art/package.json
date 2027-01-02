@@ -1,0 +1,1 @@
+{ "name": "saltfront-art", "private": true, "description": "Offline sprite renderer. Not shipped in the game.", "scripts": { "render": "node render.js" }, "dependencies": { "three": "0.170.0" } }

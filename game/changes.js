@@ -1,0 +1,28 @@
+/* The version log on the title page, newest first: [version, date, what changed]. Every release adds its entry here; tests/apk.test.sh checks it. */
+'use strict';
+SF.CHANGES = [
+  ['2.5.0', '2027-01-02', ['Storms now matter: while one lasts, all troops move 30 % slower and power plants supply 40 % less.', 'The dragon has a nest, hidden far from every base. It sleeps there about 30 % of the time, and a spy who reaches it then can tame it. From then on the dragon is one of your own units.', 'Atomic missile: a new, very expensive structure for each faction (Tide Silo, Doomworks, Launch Gantry) builds a missile in four minutes. It can hit any point of the map.', 'Balance: Drift Guild crews, Outriders and Kestrels cost a little more and take a little less; Anvils are cheaper, Pickets and Stokers tougher.', 'This version log, and the version number on the title page and in the name of the Android download.']],
+  ['2.4.0', '2027-01-01', ['Up to three defence points, and a Defend button that sends the whole army back and shares it out between them.', 'Computer commanders have four different characters, each with its own strategy.', 'Trappers open fire on troops that enter their ground, and animals charge troops that come too close.']],
+  ['2.3.5', '2027-01-01', ['Ten new animated title pictures in random order, with a flying dragon and a turning lighthouse lamp.']],
+  ['2.3.4', '2026-12-31', ['The full screen button is back on the title page, with help for browsers that cannot do it.']],
+  ['2.3.3', '2026-12-31', ['Effects switch (Auto, Full, Light) for smoother play, above all in the browser.']],
+  ['2.3.2', '2026-12-31', ['Animated title picture.', 'High scores: entries after the tenth are no longer lost; failed entries are sent again by themselves.']],
+  ['2.3.1', '2026-12-31', ['Match settings tidied up: one screen, with on and off switches.']],
+  ['2.3', '2026-12-31', ['Map generator: every match can have a new map of its own.', 'A spy for each faction who can take over enemy structures.']],
+  ['2.2', '2026-12-30', ['Sandstorms, ash storms, blizzards and thunderstorms.', 'Replays of the last eight matches.']],
+  ['2.1.1', '2026-12-30', ['High scores: every victory counts and enters itself, up to ten per device.']],
+  ['2.1', '2026-12-30', ['Tesla Coil for the Kiln Company.', 'Victory screen, player names and world-wide high scores.', 'Stronger shots, hits and explosions; faction flags above every headquarters.', 'The small map needs a Signal Loft, Watchtower or Skywatch.', '10,000 salt for bringing down the dragon.']],
+  ['2.0', '2026-12-30', ['Rally points for crews, vehicles and aircraft.', 'The dragon.', 'Solar panels and nuclear reactors.', 'Burning ruins of houses and vehicles.']],
+  ['1.9', '2026-12-29', ['Mixed groups line up by themselves: tanks in front, artillery at the back.', 'Buttons that select the whole army, crews, vehicles or aircraft.', 'Smaller construction panel and small map, fresher colours.']],
+  ['1.8', '2026-12-29', ['Steadier online play: players link up directly where possible.', 'The website moved to saltfront.world.']],
+  ['1.7', '2026-12-29', ['Wild animals and trappers.', 'Power is scarcer.', 'Full screen in the browser.', 'New title page with story, factions and all units.']],
+  ['1.6.1', '2026-12-28', ['The Android app can be downloaded from the website.']],
+  ['1.6', '2026-12-28', ['Four landscapes with rivers, bridges, passes and high ground.', 'A special power for each faction.', 'Experience ranks for units, upgrades for structures.', 'Music, spoken announcements and a report after each match.']],
+  ['1.5', '2026-12-28', ['Every unit has a clear job, shown by a badge and explained on its own page.', 'Goldbloom fields and hidden treasure chests.', 'New look for the Drift Guild.']],
+  ['1.4', '2026-12-28', ['Three factions with their own structures, crews and vehicles: Tidewardens, Kiln Company and Drift Guild.']],
+  ['1.3.1', '2026-12-28', ['Saltfront also runs in the browser, with mouse, keyboard and invitation links.']],
+  ['1.3', '2026-12-28', ['Online matches for two to four players who share a code.']],
+  ['1.2', '2026-12-28', ['The area where a structure fits is shown while placing it.', 'Base vehicle for further bases.', 'Two new crews: Longeye and Breaker.']],
+  ['1.1', '2026-12-27', ['New, more realistic graphics.']],
+  ['1.0', '2026-12-27', ['First version, for Android tablets: gather salt, raise a base, break every rival.']],
+];

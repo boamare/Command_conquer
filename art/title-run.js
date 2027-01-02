@@ -1,0 +1,9 @@
+/* Writes the pictures of the title page to game/pics. cd art && NODE_PATH=$(npm root -g) node title-run.js [1 ... 10 dragon air] */
+const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright'), here = __dirname, out = path.join(here, '../game/pics/');
+const html = '<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script><script type="module" src="/title-scenes.js"></script>';
+(async () => {
+  const s = http.createServer((q, r) => { if (q.url === '/') { r.setHeader('content-type', 'text/html'); return r.end(html); } const f = path.join(here, path.normalize(q.url.split('?')[0])); if (!f.startsWith(here) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', 'text/javascript'); fs.createReadStream(f).pipe(r); }); await new Promise(k => s.listen(0, '127.0.0.1', k));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('pageerror', e => console.error(e.message)); p.on('console', m => m.type() === 'error' && console.error(m.text().slice(0, 1500))); await p.goto('http://127.0.0.1:' + s.address().port); await p.waitForFunction(() => window.ready, null, { timeout: 30000 });
+  const save = (n, u) => fs.writeFileSync(out + n + '.webp', Buffer.from(u.split(',')[1], 'base64')); for (const n of process.argv.length > 2 ? process.argv.slice(2) : ['dragon', 'air', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) { const d = await p.evaluate(n => window.go(n), String(n)); if (d.img) save('title-' + n, d.img); else { save('title-' + n, d.far); save('title-' + n + '-near', d.near); } console.log(n + ': ' + JSON.stringify(d.info)); } /* the places go into game/hero.js */
+  await b.close(); s.close();
+})().catch(e => { console.error(String(e).slice(0, 1500)); process.exit(1); });

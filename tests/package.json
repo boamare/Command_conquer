@@ -1,0 +1,1 @@
+{ "name": "saltfront-tests", "private": true, "description": "Only needed for the online tests (local relay).", "dependencies": { "aedes": "0.51.3", "ws": "8.18.0" } }
